@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatDate, formatTime } from "@/lib/utils";
 import { STATUS_LABELS, statusBadgeVariant } from "@/lib/venue-context";
+import { NoVenue } from "@/components/dashboard/no-venue";
 
 type Props = { searchParams: Promise<{ date?: string }> };
 
@@ -16,7 +17,7 @@ export default async function ReservationsPage({ searchParams }: Props) {
 
   const venueId = await getActiveVenueId();
   if (!venueId) {
-    return <p className="text-zinc-600">Sin local asignado.</p>;
+    return <NoVenue />;
   }
 
   const { date } = await searchParams;

@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { getActiveVenueId } from "@/lib/venue-context";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { NoVenue } from "@/components/dashboard/no-venue";
 
 export default async function GuestsPage() {
   const session = await auth();
@@ -12,7 +13,7 @@ export default async function GuestsPage() {
 
   const venueId = await getActiveVenueId();
   if (!venueId) {
-    return <p className="text-zinc-600">Sin local asignado.</p>;
+    return <NoVenue />;
   }
 
   const guests = await prisma.guest.findMany({

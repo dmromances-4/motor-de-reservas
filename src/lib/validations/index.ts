@@ -39,6 +39,9 @@ export const signupSchema = z.object({
   venueName: z.string().min(2),
 });
 
+/** Venue fields asked by /signup, reused by the dashboard "create venue" flow. */
+export const createVenueSchema = signupSchema.pick({ venueName: true });
+
 export const loginSchema = z.object({
   email: z.string().email(),
   password: z.string().min(1),

@@ -3,6 +3,7 @@ import { auth } from "@/lib/auth";
 import { getDashboardData } from "@/app/actions/dashboard";
 import { VenueSettingsTabs } from "@/components/dashboard/venue-settings-tabs";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { NoVenue } from "@/components/dashboard/no-venue";
 
 const DAYS = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
 
@@ -15,7 +16,7 @@ export default async function SettingsPage({ searchParams }: Props) {
   const { tab } = await searchParams;
   const venue = await getDashboardData();
   if (!venue) {
-    return <p className="text-zinc-600">Sin local asignado.</p>;
+    return <NoVenue />;
   }
 
   return (

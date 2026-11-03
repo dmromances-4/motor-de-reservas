@@ -6,13 +6,14 @@ import { PromoForm } from "@/components/dashboard/promo-form";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { TogglePromoButton } from "@/components/dashboard/toggle-promo-button";
 import { PromoQr } from "@/components/dashboard/promo-qr";
+import { NoVenue } from "@/components/dashboard/no-venue";
 
 export default async function PromosPage() {
   const session = await auth();
   if (!session?.user) redirect("/login");
 
   const venueId = await getActiveVenueId();
-  if (!venueId) return <p className="text-zinc-600">Sin local asignado.</p>;
+  if (!venueId) return <NoVenue />;
 
   const promos = await prisma.promoCode.findMany({
     where: { venueId },

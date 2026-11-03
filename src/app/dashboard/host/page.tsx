@@ -8,6 +8,7 @@ import { ReservationActions } from "@/components/dashboard/reservation-actions";
 import { HostViewTabs } from "@/components/dashboard/host-view-tabs";
 import { formatTime } from "@/lib/utils";
 import { STATUS_LABELS, statusBadgeVariant } from "@/lib/venue-context";
+import { NoVenue } from "@/components/dashboard/no-venue";
 
 export default async function HostPage() {
   const session = await auth();
@@ -15,7 +16,7 @@ export default async function HostPage() {
 
   const venueId = await getActiveVenueId();
   if (!venueId) {
-    return <p className="text-zinc-600">Sin local asignado.</p>;
+    return <NoVenue />;
   }
 
   const today = new Date().toISOString().slice(0, 10);

@@ -10,13 +10,14 @@ import {
   getChannelSummary,
 } from "@/domain/integrations/channel-stats-service";
 import type { IntegrationStatusContext } from "@/domain/integrations/status-service";
+import { NoVenue } from "@/components/dashboard/no-venue";
 
 export default async function IntegrationsPage() {
   const session = await auth();
   if (!session?.user) redirect("/login");
 
   const venueId = await getActiveVenueId();
-  if (!venueId) return <p className="text-zinc-600">Sin local asignado.</p>;
+  if (!venueId) return <NoVenue />;
 
   const now = new Date();
   const yearStart = new Date(now.getFullYear(), 0, 1);

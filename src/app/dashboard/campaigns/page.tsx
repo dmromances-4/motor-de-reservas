@@ -4,13 +4,14 @@ import { prisma } from "@/lib/prisma";
 import { getActiveVenueId } from "@/lib/venue-context";
 import { CampaignForm } from "@/components/dashboard/campaign-form";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { NoVenue } from "@/components/dashboard/no-venue";
 
 export default async function CampaignsPage() {
   const session = await auth();
   if (!session?.user) redirect("/login");
 
   const venueId = await getActiveVenueId();
-  if (!venueId) return <p className="text-zinc-600">Sin local asignado.</p>;
+  if (!venueId) return <NoVenue />;
 
   const [campaigns, segments, promos] = await Promise.all([
     prisma.campaign.findMany({

@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { getActiveVenueId } from "@/lib/venue-context";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatDate, formatTime } from "@/lib/utils";
+import { NoVenue } from "@/components/dashboard/no-venue";
 
 export default async function CommissionsPage() {
   const session = await auth();
@@ -11,7 +12,7 @@ export default async function CommissionsPage() {
 
   const venueId = await getActiveVenueId();
   if (!venueId) {
-    return <p className="text-zinc-600">Sin local asignado.</p>;
+    return <NoVenue />;
   }
 
   const reservations = await prisma.reservation.findMany({

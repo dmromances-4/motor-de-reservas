@@ -5,13 +5,14 @@ import { getActiveVenueId } from "@/lib/venue-context";
 import { countSegmentGuests } from "@/domain/crm/segment-service";
 import { SegmentForm } from "@/components/dashboard/segment-form";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { NoVenue } from "@/components/dashboard/no-venue";
 
 export default async function SegmentsPage() {
   const session = await auth();
   if (!session?.user) redirect("/login");
 
   const venueId = await getActiveVenueId();
-  if (!venueId) return <p className="text-zinc-600">Sin local asignado.</p>;
+  if (!venueId) return <NoVenue />;
 
   const segments = await prisma.guestSegment.findMany({
     where: { venueId },

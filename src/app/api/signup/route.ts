@@ -2,15 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { signupSchema } from "@/lib/validations";
-
-function slugify(value: string) {
-  return value
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/(^-|-$)/g, "");
-}
+import {
+  buildVenueCreateInput,
+  resolveUniqueVenueSlug,
+} from "@/domain/venue/create-venue";
 
 export async function POST(request: NextRequest) {
   const body = await request.json();
@@ -27,9 +22,7 @@ export async function POST(request: NextRequest) {
   }
 
   const passwordHash = await bcrypt.hash(parsed.data.password, 10);
-  let slug = slugify(parsed.data.venueName);
-  const slugTaken = await prisma.venue.findUnique({ where: { slug } });
-  if (slugTaken) slug = `${slug}-${Date.now().toString(36)}`;
+  const slug = await resolveUniqueVenueSlug(parsed.data.venueName);
 
   const user = await prisma.user.create({
     data: {
@@ -41,41 +34,7 @@ export async function POST(request: NextRequest) {
         create: {
           role: "OWNER",
           venue: {
-            create: {
-              name: parsed.data.venueName,
-              slug,
-              organization: {
-                create: { name: parsed.data.venueName },
-              },
-              services: {
-                create: [
-                  {
-                    name: "Comida",
-                    sortOrder: 0,
-                    durationMinutes: 90,
-                    schedules: {
-                      create: [1, 2, 3, 4, 5, 6].map((day) => ({
-                        dayOfWeek: day,
-                        openTime: "13:00",
-                        closeTime: "16:00",
-                      })),
-                    },
-                  },
-                  {
-                    name: "Cena",
-                    sortOrder: 1,
-                    durationMinutes: 120,
-                    schedules: {
-                      create: [0, 1, 2, 3, 4, 5, 6].map((day) => ({
-                        dayOfWeek: day,
-                        openTime: "20:00",
-                        closeTime: "23:30",
-                      })),
-                    },
-                  },
-                ],
-              },
-            },
+            create: buildVenueCreateInput(parsed.data.venueName, slug),
           },
         },
       },
