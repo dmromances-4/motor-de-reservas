@@ -1,5 +1,12 @@
+import { z } from "zod";
 import { logAgentAction } from "@/domain/agent/audit";
 import type { AgentToolContext, ToolExecutionResult } from "@/domain/agent/types";
+
+/**
+ * Party size accepted from the LLM. Small local models (e.g. llama3.2:3b via
+ * Ollama) often send numbers as strings ("2"), so coerce before validating.
+ */
+export const partySizeSchema = z.coerce.number().int().min(1).max(50);
 
 export async function auditToolCall(
   ctx: AgentToolContext,

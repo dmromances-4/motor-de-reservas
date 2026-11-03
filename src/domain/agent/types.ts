@@ -18,6 +18,8 @@ export type AvailabilityCheckInput = {
 export type AvailabilitySlot = {
   startTime: string;
   endTime: string;
+  /** Start time in the venue's timezone (HH:mm), easier for LLMs than UTC ISO. */
+  localTime?: string;
   serviceId: string;
   serviceName: string;
   available: boolean;

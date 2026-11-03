@@ -1,7 +1,8 @@
 import { tool } from "ai";
 import { z } from "zod";
+import { formatInTimeZone } from "date-fns-tz";
 import { getAvailabilityBySlug } from "@/domain/reservations/service";
-import { auditToolCall } from "@/domain/agent/tools/shared";
+import { auditToolCall, partySizeSchema } from "@/domain/agent/tools/shared";
 import type {
   AgentToolContext,
   AvailabilityCheckInput,
@@ -13,7 +14,7 @@ const availabilityInputSchema = z.object({
   date: z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/, "Formato YYYY-MM-DD"),
-  partySize: z.number().int().min(1).max(50),
+  partySize: partySizeSchema,
   serviceId: z.string().optional(),
 });
 
@@ -24,10 +25,13 @@ export async function executeAvailabilityCheck(
   const started = Date.now();
 
   try {
-    const result = await getAvailabilityBySlug({
+    const query = {
       slug: ctx.venueSlug,
       date: input.date,
       partySize: input.partySize,
+    };
+    let result = await getAvailabilityBySlug({
+      ...query,
       serviceId: input.serviceId,
     });
 
@@ -36,6 +40,27 @@ export async function executeAvailabilityCheck(
         success: false,
         error: "VENUE_NOT_FOUND",
         latencyMs: Date.now() - started,
+      };
+    }
+
+    // Without a valid serviceId the engine only evaluates the first service
+    // (e.g. "Comida"). LLMs rarely know service ids (small models invent
+    // them), so check every active service and merge the slots.
+    const knownService = result.services.some((s) => s.id === input.serviceId);
+    if (!knownService && result.services.length > 1) {
+      const perService = await Promise.all(
+        result.services.map((s) =>
+          getAvailabilityBySlug({ ...query, serviceId: s.id }),
+        ),
+      );
+      result = {
+        ...result,
+        slots: perService
+          .flatMap((r) => r?.slots ?? [])
+          .sort(
+            (a, b) =>
+              new Date(a.dateTime).getTime() - new Date(b.dateTime).getTime(),
+          ),
       };
     }
 
@@ -60,6 +85,11 @@ export async function executeAvailabilityCheck(
         return {
           startTime: start.toISOString(),
           endTime: end.toISOString(),
+          localTime: formatInTimeZone(
+            start,
+            result.venue.timezone ?? "Europe/Madrid",
+            "HH:mm",
+          ),
           serviceId: slot.serviceId,
           serviceName: serviceNameById.get(slot.serviceId) ?? "Servicio",
           available: true,

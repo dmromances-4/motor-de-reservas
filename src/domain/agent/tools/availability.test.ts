@@ -92,3 +92,39 @@ describe("executeAvailabilityCheck", () => {
     expect(result.error).toBe("VENUE_NOT_FOUND");
   });
 });
+
+describe("executeAvailabilityCheck (lenient LLM input)", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("coerces a string partySize from small models", async () => {
+    const { availabilityInputSchema } = await import("./availability");
+    expect(availabilityInputSchema.parse({ date: "2026-11-07", partySize: "2" }).partySize).toBe(2);
+  });
+
+  it("checks every service when serviceId is missing or unknown", async () => {
+    const venue = { id: "venue-1", name: "V", slug: "v", timezone: "Europe/Madrid" } as never;
+    const services = [
+      { id: "lunch", name: "Comida", durationMinutes: 90 } as never,
+      { id: "dinner", name: "Cena", durationMinutes: 120 } as never,
+    ];
+    vi.mocked(getAvailabilityBySlug).mockImplementation(async ({ serviceId }) => ({
+      venue,
+      services,
+      slots:
+        serviceId === "dinner"
+          ? [{ dateTime: "2026-11-07T20:00:00.000Z", serviceId: "dinner", availableCapacity: 10 }]
+          : [{ dateTime: "2026-11-07T12:00:00.000Z", serviceId: "lunch", availableCapacity: 10 }],
+    }));
+
+    const result = await executeAvailabilityCheck(ctx, {
+      date: "2026-11-07",
+      partySize: 2,
+      serviceId: "<ID del restaurante>",
+    });
+
+    expect(result.output?.slots.map((s) => [s.serviceName, s.localTime])).toEqual([
+      ["Comida", "13:00"],
+      ["Cena", "21:00"],
+    ]);
+  });
+});
