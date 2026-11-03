@@ -53,7 +53,7 @@ describe("executeAvailabilityCheck", () => {
     expect(result.success).toBe(true);
     expect(result.output?.slots).toHaveLength(1);
     expect(result.output?.slots[0].serviceName).toBe("Cena");
-    expect(result.output?.message).toContain("1 hueco");
+    expect(result.output?.message).toContain("SÍ hay disponibilidad");
     expect(result.latencyMs).toBeGreaterThanOrEqual(0);
   });
 

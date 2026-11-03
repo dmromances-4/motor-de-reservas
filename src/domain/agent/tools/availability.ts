@@ -11,9 +11,7 @@ import type {
 } from "@/domain/agent/types";
 
 const availabilityInputSchema = z.object({
-  date: z
-    .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/, "Formato YYYY-MM-DD"),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Formato YYYY-MM-DD"),
   partySize: partySizeSchema,
   serviceId: z.string().optional(),
 });
@@ -64,40 +62,52 @@ export async function executeAvailabilityCheck(
       };
     }
 
-    const serviceNameById = new Map(
-      result.services.map((s) => [s.id, s.name]),
-    );
+    const serviceNameById = new Map(result.services.map((s) => [s.id, s.name]));
 
     const availableSlots = result.slots.filter(
       (slot) => slot.availableCapacity >= input.partySize,
     );
 
+    const slots = availableSlots.map((slot) => {
+      const start = new Date(slot.dateTime);
+      const duration =
+        result.services.find((s) => s.id === slot.serviceId)?.durationMinutes ??
+        90;
+      const end = new Date(start.getTime() + duration * 60_000);
+      return {
+        startTime: start.toISOString(),
+        endTime: end.toISOString(),
+        localTime: formatInTimeZone(
+          start,
+          result.venue.timezone ?? "Europe/Madrid",
+          "HH:mm",
+        ),
+        serviceId: slot.serviceId,
+        serviceName: serviceNameById.get(slot.serviceId) ?? "Servicio",
+        available: true,
+      };
+    });
+
+    // Compact human-readable summary (local times grouped by service): small
+    // models struggle to read long JSON slot lists.
+    const byService = new Map<string, string[]>();
+    for (const slot of slots) {
+      const times = byService.get(slot.serviceName) ?? [];
+      times.push(slot.localTime ?? slot.startTime);
+      byService.set(slot.serviceName, times);
+    }
+    const summary = [...byService]
+      .map(([name, times]) => `${name}: ${times.join(", ")}`)
+      .join(". ");
+
     const output: AvailabilityCheckOutput = {
       venueName: result.venue.name,
       date: input.date,
       partySize: input.partySize,
-      slots: availableSlots.map((slot) => {
-        const start = new Date(slot.dateTime);
-        const duration =
-          result.services.find((s) => s.id === slot.serviceId)
-            ?.durationMinutes ?? 90;
-        const end = new Date(start.getTime() + duration * 60_000);
-        return {
-          startTime: start.toISOString(),
-          endTime: end.toISOString(),
-          localTime: formatInTimeZone(
-            start,
-            result.venue.timezone ?? "Europe/Madrid",
-            "HH:mm",
-          ),
-          serviceId: slot.serviceId,
-          serviceName: serviceNameById.get(slot.serviceId) ?? "Servicio",
-          available: true,
-        };
-      }),
+      slots,
       message:
-        availableSlots.length > 0
-          ? `${availableSlots.length} hueco(s) disponible(s) para ${input.partySize} persona(s) el ${input.date}.`
+        slots.length > 0
+          ? `SÍ hay disponibilidad para ${input.partySize} persona(s) el ${input.date}. Horas libres (hora local): ${summary}.`
           : `No hay huecos para ${input.partySize} persona(s) el ${input.date}.`,
     };
 
