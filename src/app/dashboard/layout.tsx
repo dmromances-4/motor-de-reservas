@@ -3,6 +3,8 @@ import Link from "next/link";
 import { auth, signOut } from "@/lib/auth";
 import { DashboardSidebar } from "@/components/dashboard/sidebar";
 import { Button } from "@/components/ui/button";
+import { PushNotificationsButton } from "@/components/dashboard/push-notifications-button";
+import { getVapidPublicKey } from "@/domain/push/config";
 
 export default async function DashboardLayout({
   children,
@@ -59,6 +61,9 @@ export default async function DashboardLayout({
             </div>
           </div>
           <div className="flex items-center gap-2">
+            {(membership || session.user.isSuperAdmin) && (
+              <PushNotificationsButton publicKey={getVapidPublicKey()} />
+            )}
             {membership && (
               <Button asChild size="sm" variant="outline">
                 <Link href={`/book/${membership.venueSlug}`} target="_blank">

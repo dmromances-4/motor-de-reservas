@@ -260,7 +260,7 @@ export async function createManualReservation(data: {
   notes?: string;
   source: "PHONE" | "WALK_IN";
 }) {
-  await requireVenueAccess(data.venueId);
+  const { session } = await requireVenueAccess(data.venueId);
 
   const venue = await prisma.venue.findUnique({
     where: { id: data.venueId },
@@ -279,5 +279,6 @@ export async function createManualReservation(data: {
     phone: data.phone,
     notes: data.notes,
     source: data.source,
+    createdByStaffUserId: session.user.id,
   });
 }
