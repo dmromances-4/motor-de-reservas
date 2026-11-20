@@ -7,7 +7,11 @@ import {
   calculateSlots,
   validateSlotAvailable,
 } from "@/domain/availability/engine";
-import { sendReservationNotification } from "@/domain/notifications/service";
+import { safeSendReservationNotification } from "@/domain/notifications/service";
+import {
+  notificationsForUpdate,
+  resolveInitialStatus,
+} from "@/domain/communications/rules";
 import {
   awardLoyaltyPoints,
   getPlatformDiscountBps,
@@ -40,6 +44,8 @@ type CreateReservationData = {
   commissionAmountCents?: number;
   promoCode?: string;
   tableIds?: string[];
+  /** false = no enviar email al cliente (p. ej. reservas importadas de otras plataformas). */
+  notify?: boolean;
 };
 
 export async function getAvailabilityBySlug(params: {
@@ -85,7 +91,16 @@ export async function createReservation(data: CreateReservationData) {
   });
   if (!service) throw new Error("SERVICE_NOT_FOUND");
 
-  return prisma.$transaction(async (tx) => {
+  const commsSettings = await prisma.venueCommunicationSettings.findUnique({
+    where: { venueId: venue.id },
+  });
+  const initial = resolveInitialStatus({
+    source: data.source ?? "WIDGET",
+    partySize: data.partySize,
+    settings: commsSettings,
+  });
+
+  const created = await prisma.$transaction(async (tx) => {
     const input = await buildAvailabilityInput(
       {
         venueId: venue.id,
@@ -226,7 +241,7 @@ export async function createReservation(data: CreateReservationData) {
         dateTime: new Date(data.dateTime),
         partySize: data.partySize,
         durationMinutes: service.durationMinutes,
-        status: "CONFIRMED",
+        status: initial.status,
         source: data.source ?? "WIDGET",
         notes: data.notes,
         allergies: data.allergies,
@@ -240,11 +255,15 @@ export async function createReservation(data: CreateReservationData) {
         statusHistory: {
           create: {
             fromStatus: null,
-            toStatus: "CONFIRMED",
+            toStatus: initial.status,
             note:
-              data.source === "MARKETPLACE"
-                ? "Reserva marketplace"
-                : "Reserva creada",
+              initial.notification === "GROUP_REQUEST"
+                ? "Solicitud de grupo pendiente de validar"
+                : initial.notification === "RECEIVED"
+                  ? "Pendiente de validación por el local"
+                  : data.source === "MARKETPLACE"
+                    ? "Reserva marketplace"
+                    : "Reserva creada",
           },
         },
         tables: resolvedTableIds?.length
@@ -291,6 +310,12 @@ export async function createReservation(data: CreateReservationData) {
 
     return reservation;
   });
+
+  if (data.notify !== false) {
+    await safeSendReservationNotification(created, initial.notification);
+  }
+
+  return created;
 }
 
 export async function updateReservation(
@@ -343,8 +368,8 @@ export async function updateReservation(
     include: { guest: true, service: true, venue: true },
   });
 
-  if (data.status === "CANCELLED") {
-    await sendReservationNotification(updated, "CANCELLATION");
+  for (const type of notificationsForUpdate({ previous: existing, next: updated })) {
+    await safeSendReservationNotification(updated, type);
   }
 
   if (data.status === "NO_SHOW") {

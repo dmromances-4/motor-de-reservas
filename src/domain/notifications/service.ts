@@ -1,7 +1,24 @@
 import { Resend } from "resend";
 import { prisma } from "@/lib/prisma";
+import { appBaseUrl } from "@/lib/google";
 import { formatDate, formatTime } from "@/lib/utils";
 import type { NotificationType } from "@/generated/prisma/client";
+import {
+  ONE_SHOT_TYPES,
+  isTemplateType,
+} from "@/domain/communications/catalog";
+import {
+  buildTemplateVars,
+  renderReservationEmail,
+} from "@/domain/communications/render";
+import {
+  buildReservationLinks,
+  createReservationToken,
+} from "@/domain/communications/token";
+import {
+  isPlaceholderEmail,
+  selectReconfirmationCandidates,
+} from "@/domain/communications/rules";
 
 type ReservationWithRelations = {
   id: string;
@@ -9,30 +26,31 @@ type ReservationWithRelations = {
   dateTime: Date;
   partySize: number;
   confirmationCode: string;
-  guest: { firstName: string; email: string | null };
+  guest: { firstName: string; lastName?: string | null; email: string | null };
   service: { name: string };
-  venue: { name: string; timezone: string };
+  venue: {
+    name: string;
+    timezone: string;
+    primaryColor?: string | null;
+    address?: string | null;
+    phone?: string | null;
+  };
 };
 
 const resend = process.env.RESEND_API_KEY
   ? new Resend(process.env.RESEND_API_KEY)
   : null;
 
-function buildEmail(
+/** Emails sin plantilla editable (recordatorios 24h/2h, lista de espera). */
+function buildLegacyEmail(
   type: NotificationType,
   reservation: ReservationWithRelations,
 ): { subject: string; html: string } {
   const name = reservation.guest.firstName;
   const venueName = reservation.venue.name;
   const when = `${formatDate(reservation.dateTime, reservation.venue.timezone)} a las ${formatTime(reservation.dateTime, reservation.venue.timezone)}`;
-  const code = reservation.confirmationCode;
 
   switch (type) {
-    case "CONFIRMATION":
-      return {
-        subject: `Reserva confirmada en ${venueName}`,
-        html: `<p>Hola ${name},</p><p>Tu reserva en <strong>${venueName}</strong> está confirmada.</p><p><strong>Fecha:</strong> ${when}<br/><strong>Comensales:</strong> ${reservation.partySize}<br/><strong>Servicio:</strong> ${reservation.service.name}<br/><strong>Código:</strong> ${code}</p>`,
-      };
     case "REMINDER_24H":
       return {
         subject: `Recordatorio: reserva mañana en ${venueName}`,
@@ -43,11 +61,6 @@ function buildEmail(
         subject: `Tu reserva en ${venueName} es en 2 horas`,
         html: `<p>Hola ${name},</p><p>Tu mesa en <strong>${venueName}</strong> te espera hoy a las ${formatTime(reservation.dateTime, reservation.venue.timezone)}.</p>`,
       };
-    case "CANCELLATION":
-      return {
-        subject: `Reserva cancelada en ${venueName}`,
-        html: `<p>Hola ${name},</p><p>Tu reserva en <strong>${venueName}</strong> del ${when} ha sido cancelada.</p>`,
-      };
     default:
       return {
         subject: `Actualización de reserva en ${venueName}`,
@@ -56,14 +69,78 @@ function buildEmail(
   }
 }
 
+/** Enlaces públicos firmados de la reserva (gestionar / cancelar / reconfirmar). */
+export function reservationLinksFor(reservation: { id: string; dateTime: Date }) {
+  try {
+    const token = createReservationToken(reservation.id, reservation.dateTime);
+    return buildReservationLinks(token, appBaseUrl());
+  } catch {
+    // Sin AUTH_SECRET / RESERVATION_LINK_SECRET no podemos firmar enlaces.
+    const fallback = appBaseUrl();
+    return { manage: fallback, cancel: fallback, reconfirm: fallback };
+  }
+}
+
+async function buildEmail(
+  type: NotificationType,
+  reservation: ReservationWithRelations,
+): Promise<{ subject: string; html: string; text?: string } | null> {
+  if (!isTemplateType(type)) return buildLegacyEmail(type, reservation);
+
+  const template = await prisma.venueEmailTemplate.findUnique({
+    where: { venueId_type: { venueId: reservation.venueId, type } },
+  });
+  if (template && !template.enabled) return null;
+
+  const vars = buildTemplateVars({
+    firstName: reservation.guest.firstName,
+    lastName: reservation.guest.lastName,
+    dateTime: reservation.dateTime,
+    partySize: reservation.partySize,
+    serviceName: reservation.service.name,
+    confirmationCode: reservation.confirmationCode,
+    venue: reservation.venue,
+    timezone: reservation.venue.timezone,
+    links: reservationLinksFor(reservation),
+  });
+
+  return renderReservationEmail({
+    type,
+    template,
+    vars,
+    venue: reservation.venue,
+    baseUrl: appBaseUrl(),
+  });
+}
+
+/**
+ * Envía un email transaccional al cliente y lo registra en NotificationLog.
+ * - Respeta la plantilla del local (y si está desactivada no envía).
+ * - Los tipos "de una sola vez" no se repiten para la misma reserva.
+ * - Sin RESEND_API_KEY se escribe en consola y se marca como enviado.
+ */
 export async function sendReservationNotification(
   reservation: ReservationWithRelations,
   type: NotificationType,
 ) {
   const email = reservation.guest.email;
-  if (!email) return null;
+  if (!email || isPlaceholderEmail(email)) return null;
 
-  const { subject, html } = buildEmail(type, reservation);
+  if (ONE_SHOT_TYPES.includes(type)) {
+    const previous = await prisma.notificationLog.findFirst({
+      where: {
+        reservationId: reservation.id,
+        type,
+        status: { in: ["PENDING", "SENT"] },
+      },
+      select: { id: true },
+    });
+    if (previous) return null;
+  }
+
+  const built = await buildEmail(type, reservation);
+  if (!built) return null;
+  const { subject, html, text } = built;
 
   const log = await prisma.notificationLog.create({
     data: {
@@ -77,14 +154,18 @@ export async function sendReservationNotification(
 
   try {
     if (resend && process.env.EMAIL_FROM) {
-      await resend.emails.send({
+      const result = await resend.emails.send({
         from: process.env.EMAIL_FROM,
         to: email,
         subject,
         html,
+        text,
       });
-    } else if (process.env.NODE_ENV === "development") {
-      console.log(`[EMAIL ${type}] To: ${email}\nSubject: ${subject}\n${html}`);
+      if (result.error) throw new Error(result.error.message);
+    } else {
+      console.log(
+        `[EMAIL ${type}] (sin RESEND_API_KEY, no se envía) To: ${email}\nSubject: ${subject}\n${text ?? html}`,
+      );
     }
 
     return prisma.notificationLog.update({
@@ -99,6 +180,19 @@ export async function sendReservationNotification(
         errorMessage: error instanceof Error ? error.message : "Unknown error",
       },
     });
+  }
+}
+
+/** Igual que sendReservationNotification pero nunca lanza (para no romper el flujo de reserva). */
+export async function safeSendReservationNotification(
+  reservation: ReservationWithRelations,
+  type: NotificationType,
+) {
+  try {
+    return await sendReservationNotification(reservation, type);
+  } catch (error) {
+    console.error(`[EMAIL ${type}] error preparando el envío`, error);
+    return null;
   }
 }
 
@@ -140,4 +234,62 @@ export async function processPendingReminders() {
   }
 
   return { sent24h: reservations24.length, sent2h: reservations2.length };
+}
+
+/**
+ * Cron de reconfirmación: para cada local con la reconfirmación activa envía
+ * el recordatorio N días antes a las reservas confirmadas sin reconfirmar.
+ */
+export async function processReconfirmationRequests(now: Date = new Date()) {
+  const settings = await prisma.venueCommunicationSettings.findMany({
+    where: { reconfirmationEnabled: true },
+  });
+  if (settings.length === 0) return { venues: 0, candidates: 0, sent: 0 };
+
+  const settingsByVenue = new Map(settings.map((s) => [s.venueId, s]));
+  const maxDays = Math.max(
+    ...settings.map((s) => Math.max(1, s.reconfirmationDaysBefore)),
+  );
+
+  const reservations = await prisma.reservation.findMany({
+    where: {
+      venueId: { in: [...settingsByVenue.keys()] },
+      status: "CONFIRMED",
+      reconfirmedAt: null,
+      dateTime: {
+        gt: now,
+        lte: new Date(now.getTime() + maxDays * 24 * 60 * 60 * 1000),
+      },
+    },
+    include: {
+      guest: true,
+      service: true,
+      venue: true,
+      notificationLogs: {
+        where: {
+          type: "RECONFIRMATION_REQUEST",
+          status: { in: ["PENDING", "SENT"] },
+        },
+        select: { id: true },
+      },
+    },
+  });
+
+  const candidates = selectReconfirmationCandidates(
+    reservations.map((r) => ({
+      ...r,
+      guestEmail: r.guest.email,
+      alreadyRequested: r.notificationLogs.length > 0,
+    })),
+    settingsByVenue,
+    now,
+  );
+
+  let sent = 0;
+  for (const r of candidates) {
+    const log = await safeSendReservationNotification(r, "RECONFIRMATION_REQUEST");
+    if (log?.status === "SENT") sent++;
+  }
+
+  return { venues: settings.length, candidates: candidates.length, sent };
 }

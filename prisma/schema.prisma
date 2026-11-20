@@ -59,6 +59,13 @@ enum NotificationType {
   REMINDER_2H
   CANCELLATION
   WAITLIST
+  RECEIVED
+  GROUP_REQUEST
+  VALIDATED
+  MODIFIED
+  RECONFIRMATION_REQUEST
+  RECONFIRMED
+  NO_SHOW
 }
 
 enum NotificationStatus {
@@ -224,6 +231,8 @@ model Venue {
   integrationConnections   IntegrationConnection[]
   agentConversations       AgentConversation[]
   channelIdentities        ChannelIdentity[]
+  emailTemplates           VenueEmailTemplate[]
+  communicationSettings    VenueCommunicationSettings?
 
   @@index([organizationId])
   @@index([isListedOnMarketplace, city])
@@ -408,6 +417,8 @@ model Reservation {
   loyaltyPointsAwarded    Boolean                    @default(false)
   promoCodeId             String?
   discountCents           Int?
+  /// Momento en que el cliente reconfirmó su asistencia desde el enlace del email.
+  reconfirmedAt           DateTime?
   createdAt               DateTime                   @default(now())
   updatedAt               DateTime                   @updatedAt
   venue                   Venue                      @relation(fields: [venueId], references: [id], onDelete: Cascade)
@@ -772,4 +783,36 @@ model ChannelIdentity {
 
   @@unique([venueId, channel, externalId])
   @@index([guestId])
+}
+
+/// Plantilla de email transaccional por local y tipo. subject/body nulos = texto por defecto.
+model VenueEmailTemplate {
+  id        String           @id @default(cuid())
+  venueId   String
+  type      NotificationType
+  enabled   Boolean          @default(true)
+  subject   String?
+  body      String?
+  imageUrl  String?
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+  venue     Venue            @relation(fields: [venueId], references: [id], onDelete: Cascade)
+
+  @@unique([venueId, type])
+}
+
+/// Ajustes de comunicaciones al cliente (validación manual, grupos, reconfirmación).
+model VenueCommunicationSettings {
+  id                       String   @id @default(cuid())
+  venueId                  String   @unique
+  /// Si true, las reservas online entran como PENDING y se envía "Reserva recibida".
+  requiresManualValidation Boolean  @default(false)
+  /// A partir de este nº de comensales la reserva es una "solicitud de grupo" (PENDING). Null = desactivado.
+  groupRequestMinPartySize Int?
+  reconfirmationEnabled    Boolean  @default(false)
+  /// Días antes de la reserva en que se envía el recordatorio de reconfirmación.
+  reconfirmationDaysBefore Int      @default(2)
+  createdAt                DateTime @default(now())
+  updatedAt                DateTime @updatedAt
+  venue                    Venue    @relation(fields: [venueId], references: [id], onDelete: Cascade)
 }

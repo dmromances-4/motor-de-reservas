@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from "next/server";
 import { createReservationSchema } from "@/lib/validations";
 import { rateLimit } from "@/lib/rate-limit";
 import { createReservation } from "@/domain/reservations/service";
-import { sendReservationNotification } from "@/domain/notifications/service";
 import { auth, requireVenueAccess } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
@@ -65,7 +64,6 @@ export async function POST(request: NextRequest) {
       dinerUserId:
         session?.user?.accountType === "DINER" ? session.user.id : undefined,
     });
-    await sendReservationNotification(reservation, "CONFIRMATION");
 
     return NextResponse.json({
       reservation: {

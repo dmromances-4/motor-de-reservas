@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CheckCheck } from "lucide-react";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -89,9 +90,20 @@ export default async function ReservationsPage({ searchParams }: Props) {
                       {r.partySize} pax · {r.service.name}
                     </p>
                   </div>
-                  <Badge variant={statusBadgeVariant(r.status)}>
-                    {STATUS_LABELS[r.status] ?? r.status}
-                  </Badge>
+                  <div className="flex items-center gap-2">
+                    {r.reconfirmedAt && (
+                      <span
+                        className="inline-flex items-center gap-1 text-xs text-emerald-700"
+                        title={`Reconfirmada por el cliente el ${r.reconfirmedAt.toLocaleString("es-ES", { timeZone: venue?.timezone })}`}
+                      >
+                        <CheckCheck className="h-4 w-4" aria-hidden />
+                        Reconfirmada
+                      </span>
+                    )}
+                    <Badge variant={statusBadgeVariant(r.status)}>
+                      {STATUS_LABELS[r.status] ?? r.status}
+                    </Badge>
+                  </div>
                 </Link>
               ))}
             </div>
