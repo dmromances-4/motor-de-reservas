@@ -18,6 +18,10 @@ const STATUS_LABELS: Record<string, string> = {
   COMPLETED: "Completadas",
   CANCELLED: "Canceladas",
   NO_SHOW: "No-shows",
+  GROUP_REQUESTED: "Grupos solicitados",
+  ARRIVED: "Llegadas",
+  LATE: "Llegan tarde",
+  RELEASED: "Mesas liberadas",
 };
 
 export default async function DashboardPage() {

@@ -3,11 +3,12 @@ import { notFound, redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { requireVenueAccess } from "@/lib/auth";
-import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ReservationActions } from "@/components/dashboard/reservation-actions";
 import { formatDate, formatTime } from "@/lib/utils";
-import { STATUS_LABELS, statusBadgeVariant } from "@/lib/venue-context";
+import { ServedBySelect } from "@/components/dashboard/served-by-select";
+import { StatusPill, statusLabel } from "@/components/dashboard/status-legend";
+import { effectiveStatus } from "@/domain/reservations/status";
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -24,6 +25,7 @@ export default async function ReservationDetailPage({ params }: Props) {
       venue: true,
       statusHistory: { orderBy: { createdAt: "desc" } },
       tables: { include: { table: true } },
+      servedBy: { select: { id: true, name: true } },
     },
   });
 
@@ -34,6 +36,15 @@ export default async function ReservationDetailPage({ params }: Props) {
   } catch {
     notFound();
   }
+
+  const staff = (
+    await prisma.membership.findMany({
+      where: { venueId: reservation.venueId },
+      include: { user: { select: { id: true, name: true } } },
+      orderBy: { createdAt: "asc" },
+    })
+  ).map((m) => ({ id: m.user.id, name: m.user.name }));
+  const displayStatus = effectiveStatus(reservation);
 
   return (
     <div className="space-y-6">
@@ -53,15 +64,20 @@ export default async function ReservationDetailPage({ params }: Props) {
             · {formatTime(reservation.dateTime, reservation.venue.timezone)}
           </p>
         </div>
-        <Badge variant={statusBadgeVariant(reservation.status)}>
-          {STATUS_LABELS[reservation.status]}
-        </Badge>
+        <StatusPill status={displayStatus} />
       </div>
 
-      <ReservationActions
-        reservationId={reservation.id}
-        currentStatus={reservation.status}
-      />
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <ReservationActions
+          reservationId={reservation.id}
+          currentStatus={reservation.status}
+        />
+        <ServedBySelect
+          reservationId={reservation.id}
+          servedById={reservation.servedById}
+          staff={staff}
+        />
+      </div>
 
       <div className="grid gap-4 md:grid-cols-2">
         <Card>
@@ -80,6 +96,16 @@ export default async function ReservationDetailPage({ params }: Props) {
             <p>
               <span className="text-zinc-500">Origen:</span> {reservation.source}
             </p>
+            <p>
+              <span className="text-zinc-500">Atendido por:</span>{" "}
+              {reservation.servedBy?.name ?? "Sin asignar"}
+            </p>
+            {reservation.tables.length > 0 && (
+              <p>
+                <span className="text-zinc-500">Mesa:</span>{" "}
+                {reservation.tables.map((t) => t.table.name).join(", ")}
+              </p>
+            )}
             <p>
               <span className="text-zinc-500">Código:</span>{" "}
               {reservation.confirmationCode}
@@ -117,7 +143,9 @@ export default async function ReservationDetailPage({ params }: Props) {
             {reservation.statusHistory.map((h) => (
               <li key={h.id} className="flex justify-between border-b pb-2">
                 <span>
-                  {h.fromStatus ?? "—"} → {h.toStatus}
+                  {h.fromStatus ? statusLabel(h.fromStatus) : "—"} →{" "}
+                  {statusLabel(h.toStatus)}
+                  {h.changedBy ? ` · ${h.changedBy}` : ""}
                   {h.note ? ` (${h.note})` : ""}
                 </span>
                 <span className="text-zinc-500">
