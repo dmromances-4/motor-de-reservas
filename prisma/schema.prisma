@@ -107,6 +107,13 @@ enum PromoType {
   FIXED
 }
 
+enum ConsentSource {
+  MANUAL
+  IMPORT
+  BOOKING
+  GUEST
+}
+
 enum PosProvider {
   SQUARE
   HOLDED
@@ -218,6 +225,7 @@ model Venue {
   favorites                Favorite[]
   reviews                  Review[]
   guestSegments            GuestSegment[]
+  guestTags                GuestTag[]
   campaigns                Campaign[]
   promoCodes               PromoCode[]
   posIntegrations          PosIntegration[]
@@ -335,9 +343,9 @@ model Guest {
   phone              String?
   firstName          String
   lastName           String?
+  company            String?
   notes              String?
   allergies          String?
-  tags               String[]           @default([])
   visitCount         Int                @default(0)
   noShowCount        Int                @default(0)
   lastVisitAt        DateTime?
@@ -345,6 +353,9 @@ model Guest {
   marketingEmail     Boolean            @default(false)
   marketingSms       Boolean            @default(false)
   marketingWhatsapp  Boolean            @default(false)
+  /// Fecha y origen del último cambio de consentimiento de comunicaciones comerciales.
+  marketingConsentAt     DateTime?
+  marketingConsentSource ConsentSource?
   preferredLanguage  String?
   createdAt          DateTime           @default(now())
   updatedAt          DateTime           @updatedAt
@@ -356,6 +367,7 @@ model Guest {
   promoRedemptions   PromoRedemption[]
   agentConversations AgentConversation[]
   channelIdentities  ChannelIdentity[]
+  tagAssignments     GuestTagAssignment[]
 
   @@index([venueId, email])
   @@index([venueId, phone])
@@ -371,6 +383,32 @@ model GuestNote {
   author    User?    @relation(fields: [authorId], references: [id], onDelete: SetNull)
 
   @@index([guestId])
+}
+
+/// Etiqueta de cliente definida por local (nombre único por local, color hex).
+model GuestTag {
+  id          String               @id @default(cuid())
+  venueId     String
+  name        String
+  color       String               @default("#64748b")
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+  venue       Venue                @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  assignments GuestTagAssignment[]
+
+  @@unique([venueId, name])
+  @@index([venueId])
+}
+
+model GuestTagAssignment {
+  guestId   String
+  tagId     String
+  createdAt DateTime @default(now())
+  guest     Guest    @relation(fields: [guestId], references: [id], onDelete: Cascade)
+  tag       GuestTag @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([guestId, tagId])
+  @@index([tagId])
 }
 
 model GuestSegment {
@@ -426,6 +464,7 @@ model Reservation {
   @@index([venueId, status])
   @@index([dinerUserId])
   @@index([source])
+  @@index([guestId, status])
 }
 
 model ReservationTable {

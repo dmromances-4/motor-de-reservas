@@ -414,7 +414,6 @@ async function main() {
         lastName: "García",
         email: "ana@example.com",
         phone: "+34600000001",
-        tags: ["vip"],
         marketingEmail: true,
         marketingSms: true,
         visitCount: 3,
@@ -424,7 +423,6 @@ async function main() {
         lastName: "Martín",
         email: "luis@example.com",
         phone: "+34600000002",
-        tags: ["vip"],
         marketingEmail: true,
         visitCount: 2,
       },
@@ -455,6 +453,13 @@ async function main() {
       }),
     ),
   );
+
+  const vipTag = await prisma.guestTag.create({
+    data: { venueId: demoVenue.id, name: "vip", color: "#8b5cf6" },
+  });
+  await prisma.guestTagAssignment.createMany({
+    data: guests.slice(0, 2).map((g) => ({ guestId: g.id, tagId: vipTag.id })),
+  });
 
   await prisma.guestSegment.create({
     data: {
