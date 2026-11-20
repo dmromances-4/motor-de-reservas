@@ -26,6 +26,7 @@ enum UserRole {
   HOST
 }
 
+/// Ciclo de sala. Transiciones válidas en src/domain/reservations/status.ts
 enum ReservationStatus {
   PENDING
   CONFIRMED
@@ -33,6 +34,10 @@ enum ReservationStatus {
   COMPLETED
   CANCELLED
   NO_SHOW
+  GROUP_REQUESTED
+  ARRIVED
+  LATE
+  RELEASED
 }
 
 enum ReservationSource {
@@ -138,6 +143,7 @@ model User {
   rewardRedemptions   RewardRedemption[]
   referralsMade       Referral[]           @relation("Referrer")
   referralReceived    Referral?            @relation("Referred")
+  servedReservations  Reservation[]        @relation("ServedReservations")
 }
 
 model Organization {
@@ -408,6 +414,8 @@ model Reservation {
   loyaltyPointsAwarded    Boolean                    @default(false)
   promoCodeId             String?
   discountCents           Int?
+  /// Camarero asignado ("Atendido por"): usuario con Membership en el local.
+  servedById              String?
   createdAt               DateTime                   @default(now())
   updatedAt               DateTime                   @updatedAt
   venue                   Venue                      @relation(fields: [venueId], references: [id], onDelete: Cascade)
@@ -415,6 +423,7 @@ model Reservation {
   service                 Service                    @relation(fields: [serviceId], references: [id])
   guest                   Guest                      @relation(fields: [guestId], references: [id])
   dinerUser               User?                      @relation("DinerReservations", fields: [dinerUserId], references: [id])
+  servedBy                User?                      @relation("ServedReservations", fields: [servedById], references: [id], onDelete: SetNull)
   statusHistory           ReservationStatusHistory[]
   tables                  ReservationTable[]
   notificationLogs        NotificationLog[]
@@ -426,6 +435,7 @@ model Reservation {
   @@index([venueId, status])
   @@index([dinerUserId])
   @@index([source])
+  @@index([servedById])
 }
 
 model ReservationTable {
