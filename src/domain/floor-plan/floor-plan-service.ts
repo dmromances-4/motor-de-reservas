@@ -1,6 +1,10 @@
 import { addMinutes } from "date-fns";
 import { prisma } from "@/lib/prisma";
 import type { TableStatus } from "@/generated/prisma/client";
+import {
+  ACTIVE_RESERVATION_STATUSES,
+  isActiveStatus,
+} from "@/domain/reservations/status";
 
 export async function getLiveFloorPlan(venueId: string, date?: string) {
   const day = date ?? new Date().toISOString().slice(0, 10);
@@ -67,7 +71,7 @@ export async function assignReservationTables(
     where: {
       venueId,
       id: { not: reservationId },
-      status: { notIn: ["CANCELLED", "COMPLETED"] },
+      status: { in: [...ACTIVE_RESERVATION_STATUSES] },
       dateTime: { lt: resEnd },
       tables: { some: { tableId: { in: tableIds } } },
     },
@@ -118,7 +122,7 @@ export function tableDisplayStatus(
 
   const active = table.reservations.find((rt) => {
     const r = rt.reservation;
-    if (!["SEATED", "CONFIRMED", "PENDING"].includes(r.status)) return false;
+    if (!isActiveStatus(r.status)) return false;
     const end = addMinutes(r.dateTime, r.durationMinutes + bufferMinutes);
     return r.dateTime <= now && now < end;
   });
@@ -128,7 +132,7 @@ export function tableDisplayStatus(
 
   const upcoming = table.reservations.find((rt) => {
     const r = rt.reservation;
-    if (!["CONFIRMED", "PENDING"].includes(r.status)) return false;
+    if (!isActiveStatus(r.status) || r.status === "SEATED") return false;
     const windowStart = addMinutes(r.dateTime, -30);
     const windowEnd = addMinutes(r.dateTime, r.durationMinutes + bufferMinutes);
     return now >= windowStart && now < windowEnd;

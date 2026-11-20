@@ -14,6 +14,12 @@ import {
 } from "@/domain/marketplace/loyalty-service";
 import { validatePromo } from "@/domain/marketing/promo-service";
 import { pushIfCompleted } from "@/domain/pos/pos-service";
+import {
+  ACTIVE_RESERVATION_STATUSES,
+  canTransition,
+  initialReservationStatus,
+  isVisitFinished,
+} from "@/domain/reservations/status";
 import type {
   PaymentStatus,
   ReservationSource,
@@ -133,7 +139,7 @@ export async function createReservation(data: CreateReservationData) {
       const overlapping = await tx.reservation.findMany({
         where: {
           venueId: venue.id,
-          status: { notIn: ["CANCELLED", "COMPLETED"] },
+          status: { in: [...ACTIVE_RESERVATION_STATUSES] },
           dateTime: { lt: resEnd },
           tables: { some: { tableId: { in: data.tableIds } } },
         },
@@ -217,6 +223,11 @@ export async function createReservation(data: CreateReservationData) {
     const totalDiscountCents =
       (promoMeta?.discountCents ?? 0) + tierDiscountCents;
 
+    const initialStatus = initialReservationStatus({
+      partySize: data.partySize,
+      groupRequestMinPartySize: venue.groupRequestMinPartySize,
+    });
+
     const reservation = await tx.reservation.create({
       data: {
         venueId: venue.id,
@@ -226,7 +237,7 @@ export async function createReservation(data: CreateReservationData) {
         dateTime: new Date(data.dateTime),
         partySize: data.partySize,
         durationMinutes: service.durationMinutes,
-        status: "CONFIRMED",
+        status: initialStatus,
         source: data.source ?? "WIDGET",
         notes: data.notes,
         allergies: data.allergies,
@@ -240,11 +251,13 @@ export async function createReservation(data: CreateReservationData) {
         statusHistory: {
           create: {
             fromStatus: null,
-            toStatus: "CONFIRMED",
+            toStatus: initialStatus,
             note:
-              data.source === "MARKETPLACE"
-                ? "Reserva marketplace"
-                : "Reserva creada",
+              initialStatus === "GROUP_REQUESTED"
+                ? "Grupo solicitado: pendiente de aprobación"
+                : data.source === "MARKETPLACE"
+                  ? "Reserva marketplace"
+                  : "Reserva creada",
           },
         },
         tables: resolvedTableIds?.length
@@ -301,6 +314,7 @@ export async function updateReservation(
     partySize?: number;
     dateTime?: string;
     notes?: string;
+    servedById?: string | null;
   },
   changedBy?: string,
 ) {
@@ -308,6 +322,20 @@ export async function updateReservation(
     where: { id: reservationId, venueId },
   });
   if (!existing) throw new Error("NOT_FOUND");
+
+  // Mismo estado = no-op (evita historial duplicado por doble clic).
+  const statusChange =
+    data.status && data.status !== existing.status ? data.status : undefined;
+  if (statusChange && !canTransition(existing.status, statusChange)) {
+    throw new Error("INVALID_TRANSITION");
+  }
+
+  if (data.servedById) {
+    const member = await prisma.membership.findUnique({
+      where: { userId_venueId: { userId: data.servedById, venueId } },
+    });
+    if (!member) throw new Error("INVALID_STAFF");
+  }
 
   if (data.dateTime || data.partySize) {
     const targetDateTime = data.dateTime ?? existing.dateTime.toISOString();
@@ -326,15 +354,16 @@ export async function updateReservation(
   const updated = await prisma.reservation.update({
     where: { id: reservationId },
     data: {
-      status: data.status,
+      status: statusChange,
       partySize: data.partySize,
       dateTime: data.dateTime ? new Date(data.dateTime) : undefined,
       notes: data.notes,
-      statusHistory: data.status
+      servedById: data.servedById,
+      statusHistory: statusChange
         ? {
             create: {
               fromStatus: existing.status,
-              toStatus: data.status,
+              toStatus: statusChange,
               changedBy,
             },
           }
@@ -343,30 +372,44 @@ export async function updateReservation(
     include: { guest: true, service: true, venue: true },
   });
 
-  if (data.status === "CANCELLED") {
+  if (!statusChange) return updated;
+
+  if (statusChange === "CANCELLED") {
     await sendReservationNotification(updated, "CANCELLATION");
   }
 
-  if (data.status === "NO_SHOW") {
+  if (statusChange === "NO_SHOW") {
     await prisma.guest.update({
       where: { id: updated.guestId },
       data: { noShowCount: { increment: 1 } },
     });
+  } else if (existing.status === "NO_SHOW") {
+    // Corrección de un no-show: el cliente sí ha venido.
+    await prisma.guest.updateMany({
+      where: { id: updated.guestId, noShowCount: { gt: 0 } },
+      data: { noShowCount: { decrement: 1 } },
+    });
   }
 
-  if (data.status === "COMPLETED") {
+  if (isVisitFinished(statusChange)) {
     await awardLoyaltyPoints(reservationId);
     await pushIfCompleted(reservationId);
   }
 
-  if (data.status === "SEATED") {
+  if (statusChange === "SEATED" || isVisitFinished(statusChange)) {
+    // SEATED ocupa la mesa; RELEASED/COMPLETED la devuelven a libre para que
+    // vuelva a estar disponible en el mapa y para nuevas reservas.
     const tableLinks = await prisma.reservationTable.findMany({
       where: { reservationId },
     });
-    for (const link of tableLinks) {
-      await prisma.table.update({
-        where: { id: link.tableId },
-        data: { status: "OCCUPIED" },
+    const tableIds = tableLinks.map((link) => link.tableId);
+    if (tableIds.length) {
+      await prisma.table.updateMany({
+        where: {
+          id: { in: tableIds },
+          status: { not: "BLOCKED" },
+        },
+        data: { status: statusChange === "SEATED" ? "OCCUPIED" : "FREE" },
       });
     }
   }

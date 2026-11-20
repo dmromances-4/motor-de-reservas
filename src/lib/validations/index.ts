@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { RESERVATION_STATUSES } from "@/domain/reservations/status";
 
 export const availabilityQuerySchema = z.object({
   venueId: z.string().optional(),
@@ -24,9 +25,9 @@ export const createReservationSchema = z.object({
 });
 
 export const updateReservationSchema = z.object({
-  status: z
-    .enum(["PENDING", "CONFIRMED", "SEATED", "COMPLETED", "CANCELLED", "NO_SHOW"])
-    .optional(),
+  status: z.enum(RESERVATION_STATUSES).optional(),
+  /** Camarero asignado ("Atendido por"); null para quitarlo. */
+  servedById: z.string().min(1).nullable().optional(),
   partySize: z.number().int().min(1).max(50).optional(),
   dateTime: z.string().datetime().optional(),
   notes: z.string().max(500).optional(),

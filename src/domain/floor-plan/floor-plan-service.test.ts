@@ -57,4 +57,42 @@ describe("tableDisplayStatus", () => {
     });
     expect(status).toBe("FREE");
   });
+
+  it("devuelve FREE cuando la mesa se ha liberado", () => {
+    const status = tableDisplayStatus(
+      {
+        status: "OCCUPIED",
+        reservations: [
+          {
+            reservation: {
+              status: "RELEASED",
+              dateTime: new Date("2025-06-09T19:30:00"),
+              durationMinutes: 90,
+            },
+          },
+        ],
+      },
+      now,
+    );
+    expect(status).toBe("FREE");
+  });
+
+  it("devuelve RESERVED si el cliente ha llegado pero no está sentado", () => {
+    const status = tableDisplayStatus(
+      {
+        status: "FREE",
+        reservations: [
+          {
+            reservation: {
+              status: "ARRIVED",
+              dateTime: new Date("2025-06-09T19:55:00"),
+              durationMinutes: 90,
+            },
+          },
+        ],
+      },
+      now,
+    );
+    expect(status).toBe("RESERVED");
+  });
 });

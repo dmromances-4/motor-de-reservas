@@ -1,5 +1,6 @@
 import { addMinutes, parseISO, startOfDay } from "date-fns";
 import { fromZonedTime, toZonedTime } from "date-fns-tz";
+import { ACTIVE_RESERVATION_STATUSES } from "@/domain/reservations/status";
 import type {
   AvailabilityBlock,
   AvailabilityInput,
@@ -8,7 +9,9 @@ import type {
   TimeRange,
 } from "./types";
 
-const ACTIVE_STATUSES = new Set(["PENDING", "CONFIRMED", "SEATED"]);
+// Una mesa liberada (RELEASED) o completada deja de ocupar capacidad aunque
+// no haya terminado la duración prevista del servicio.
+const ACTIVE_STATUSES = new Set<string>(ACTIVE_RESERVATION_STATUSES);
 
 export function parseTimeOnDate(
   dateStr: string,
