@@ -7,7 +7,12 @@ import {
   calculateSlots,
   validateSlotAvailable,
 } from "@/domain/availability/engine";
-import { sendReservationNotification } from "@/domain/notifications/service";
+import { safeSendReservationNotification } from "@/domain/notifications/service";
+import {
+  DEFAULT_COMMUNICATION_SETTINGS,
+  notificationsForUpdate,
+  resolveInitialStatus,
+} from "@/domain/communications/rules";
 import {
   awardLoyaltyPoints,
   getPlatformDiscountBps,
@@ -17,7 +22,6 @@ import { pushIfCompleted } from "@/domain/pos/pos-service";
 import {
   ACTIVE_RESERVATION_STATUSES,
   canTransition,
-  initialReservationStatus,
   isVisitFinished,
 } from "@/domain/reservations/status";
 import { queueReservationPush } from "@/domain/push/service";
@@ -52,6 +56,8 @@ type CreateReservationData = {
    * walk-in). Si se indica, no se envía push de "nueva reserva".
    */
   createdByStaffUserId?: string;
+  /** false = no enviar email al cliente (p. ej. reservas importadas de otras plataformas). */
+  notify?: boolean;
 };
 
 export async function getAvailabilityBySlug(params: {
@@ -96,6 +102,21 @@ export async function createReservation(data: CreateReservationData) {
     where: { id: data.serviceId, venueId: venue.id, isActive: true },
   });
   if (!service) throw new Error("SERVICE_NOT_FOUND");
+
+  const commsSettings = await prisma.venueCommunicationSettings.findUnique({
+    where: { venueId: venue.id },
+  });
+  const initial = resolveInitialStatus({
+    source: data.source ?? "WIDGET",
+    partySize: data.partySize,
+    settings: {
+      ...(commsSettings ?? DEFAULT_COMMUNICATION_SETTINGS),
+      groupRequestMinPartySize:
+        commsSettings?.groupRequestMinPartySize ??
+        venue.groupRequestMinPartySize ??
+        null,
+    },
+  });
 
   const created = await prisma.$transaction(async (tx) => {
     const input = await buildAvailabilityInput(
@@ -229,11 +250,6 @@ export async function createReservation(data: CreateReservationData) {
     const totalDiscountCents =
       (promoMeta?.discountCents ?? 0) + tierDiscountCents;
 
-    const initialStatus = initialReservationStatus({
-      partySize: data.partySize,
-      groupRequestMinPartySize: venue.groupRequestMinPartySize,
-    });
-
     const reservation = await tx.reservation.create({
       data: {
         venueId: venue.id,
@@ -243,7 +259,7 @@ export async function createReservation(data: CreateReservationData) {
         dateTime: new Date(data.dateTime),
         partySize: data.partySize,
         durationMinutes: service.durationMinutes,
-        status: initialStatus,
+        status: initial.status,
         source: data.source ?? "WIDGET",
         notes: data.notes,
         allergies: data.allergies,
@@ -257,13 +273,15 @@ export async function createReservation(data: CreateReservationData) {
         statusHistory: {
           create: {
             fromStatus: null,
-            toStatus: initialStatus,
+            toStatus: initial.status,
             note:
-              initialStatus === "GROUP_REQUESTED"
+              initial.status === "GROUP_REQUESTED"
                 ? "Grupo solicitado: pendiente de aprobación"
-                : data.source === "MARKETPLACE"
-                  ? "Reserva marketplace"
-                  : "Reserva creada",
+                : initial.notification === "RECEIVED"
+                  ? "Pendiente de validación por el local"
+                  : data.source === "MARKETPLACE"
+                    ? "Reserva marketplace"
+                    : "Reserva creada",
           },
         },
         tables: resolvedTableIds?.length
@@ -319,6 +337,10 @@ export async function createReservation(data: CreateReservationData) {
         : "NEW_RESERVATION",
       created,
     );
+  }
+
+  if (data.notify !== false) {
+    await safeSendReservationNotification(created, initial.notification);
   }
 
   return created;
@@ -410,11 +432,11 @@ export async function updateReservation(
     queueReservationPush("MODIFICATION", updated, { excludeEmail: changedBy });
   }
 
-  if (!statusChange) return updated;
-
-  if (statusChange === "CANCELLED") {
-    await sendReservationNotification(updated, "CANCELLATION");
+  for (const type of notificationsForUpdate({ previous: existing, next: updated })) {
+    await safeSendReservationNotification(updated, type);
   }
+
+  if (!statusChange) return updated;
 
   if (statusChange === "NO_SHOW") {
     await prisma.guest.update({

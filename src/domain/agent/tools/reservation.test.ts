@@ -6,10 +6,6 @@ vi.mock("@/domain/reservations/service", () => ({
   updateReservation: vi.fn(),
 }));
 
-vi.mock("@/domain/notifications/service", () => ({
-  sendReservationNotification: vi.fn(),
-}));
-
 vi.mock("@/domain/agent/table-optimizer", () => ({
   optimizeTableAssignment: vi.fn(),
 }));
@@ -21,7 +17,6 @@ vi.mock("@/lib/prisma", () => ({
 }));
 
 import { createReservation } from "@/domain/reservations/service";
-import { sendReservationNotification } from "@/domain/notifications/service";
 import { prisma } from "@/lib/prisma";
 
 const ctx = {
@@ -36,7 +31,7 @@ describe("executeReservationCreate", () => {
     vi.clearAllMocks();
   });
 
-  it("creates reservation and sends confirmation", async () => {
+  it("creates reservation (the email is sent by the reservation service)", async () => {
     vi.mocked(prisma.venue.findUnique).mockResolvedValue({
       id: "venue-1",
       depositRequired: false,
@@ -61,7 +56,7 @@ describe("executeReservationCreate", () => {
 
     expect(result.success).toBe(true);
     expect(result.output?.confirmationCode).toBe("ABC123");
-    expect(sendReservationNotification).toHaveBeenCalledOnce();
+    expect(createReservation).toHaveBeenCalledOnce();
   });
 
   it("surfaces SLOT_UNAVAILABLE errors", async () => {

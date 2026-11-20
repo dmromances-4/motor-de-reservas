@@ -4,6 +4,9 @@ import { getDashboardData } from "@/app/actions/dashboard";
 import { VenueSettingsTabs } from "@/components/dashboard/venue-settings-tabs";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { NoVenue } from "@/components/dashboard/no-venue";
+import { CommunicationsSettings } from "@/components/dashboard/communications-settings";
+import { getCommunicationsData } from "@/app/actions/communications";
+import { appBaseUrl } from "@/lib/google";
 
 const DAYS = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
 
@@ -19,6 +22,8 @@ export default async function SettingsPage({ searchParams }: Props) {
     return <NoVenue />;
   }
 
+  const communications = await getCommunicationsData(venue.id);
+
   return (
     <div className="space-y-6">
       <div>
@@ -31,7 +36,25 @@ export default async function SettingsPage({ searchParams }: Props) {
           <CardTitle>Perfil y políticas</CardTitle>
         </CardHeader>
         <CardContent>
-          <VenueSettingsTabs venue={venue} initialTab={tab} />
+          <VenueSettingsTabs
+            venue={venue}
+            initialTab={tab}
+            communications={
+              <CommunicationsSettings
+                venue={{
+                  id: venue.id,
+                  name: venue.name,
+                  primaryColor: venue.primaryColor,
+                  address: venue.address,
+                  phone: venue.phone,
+                  timezone: venue.timezone,
+                }}
+                baseUrl={appBaseUrl()}
+                templates={communications.templates}
+                settings={communications.settings}
+              />
+            }
+          />
         </CardContent>
       </Card>
 

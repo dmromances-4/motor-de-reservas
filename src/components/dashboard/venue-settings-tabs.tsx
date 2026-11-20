@@ -71,7 +71,31 @@ const TABS = [
   { id: "awards", label: "Galardones" },
   { id: "links", label: "Links" },
   { id: "preferences", label: "Preferencias" },
+  { id: "communications", label: "Comunicaciones" },
 ] as const;
+
+type TabId = (typeof TABS)[number]["id"];
+
+function TabBar({ tab, onChange }: { tab: TabId; onChange: (id: TabId) => void }) {
+  return (
+    <div className="flex flex-wrap gap-2 border-b border-zinc-200 pb-2">
+      {TABS.map((t) => (
+        <button
+          key={t.id}
+          type="button"
+          onClick={() => onChange(t.id)}
+          className={`rounded-md px-3 py-1.5 text-sm ${
+            tab === t.id
+              ? "bg-zinc-900 text-white"
+              : "bg-zinc-100 text-zinc-700 hover:bg-zinc-200"
+          }`}
+        >
+          {t.label}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 function CheckboxGroup({
   name,
@@ -110,9 +134,12 @@ function isValidTab(id: string): id is (typeof TABS)[number]["id"] {
 export function VenueSettingsTabs({
   venue,
   initialTab,
+  communications,
 }: {
   venue: Venue;
   initialTab?: string;
+  /** Contenido de la pestaña "Comunicaciones" (tiene su propio guardado, fuera del form). */
+  communications?: React.ReactNode;
 }) {
   const [tab, setTab] = useState<(typeof TABS)[number]["id"]>(
     initialTab && isValidTab(initialTab) ? initialTab : "operation",
@@ -190,6 +217,17 @@ export function VenueSettingsTabs({
     }
   }
 
+  if (tab === "communications") {
+    return (
+      <div className="space-y-6">
+        <TabBar tab={tab} onChange={setTab} />
+        {communications ?? (
+          <p className="text-sm text-zinc-500">Comunicaciones no disponibles.</p>
+        )}
+      </div>
+    );
+  }
+
   return (
     <form onSubmit={onSubmit} className="space-y-6">
       {message && (
@@ -204,22 +242,7 @@ export function VenueSettingsTabs({
         </p>
       )}
 
-      <div className="flex flex-wrap gap-2 border-b border-zinc-200 pb-2">
-        {TABS.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            onClick={() => setTab(t.id)}
-            className={`rounded-md px-3 py-1.5 text-sm ${
-              tab === t.id
-                ? "bg-zinc-900 text-white"
-                : "bg-zinc-100 text-zinc-700 hover:bg-zinc-200"
-            }`}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
+      <TabBar tab={tab} onChange={setTab} />
 
       {tab === "operation" && (
         <div className="space-y-4">

@@ -4,7 +4,6 @@ import {
   createReservation,
   updateReservation,
 } from "@/domain/reservations/service";
-import { sendReservationNotification } from "@/domain/notifications/service";
 import { optimizeTableAssignment } from "@/domain/agent/table-optimizer";
 import { prisma } from "@/lib/prisma";
 import {
@@ -90,8 +89,6 @@ export async function executeReservationCreate(
       source: channelToReservationSource(ctx.channel),
       tableIds,
     });
-
-    await sendReservationNotification(reservation, "CONFIRMATION");
 
     const suggestDeposit =
       venue.depositRequired || (reservation.guest.noShowCount ?? 0) > 0;

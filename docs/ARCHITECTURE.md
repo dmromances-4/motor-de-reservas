@@ -122,6 +122,23 @@ Authorization: Bearer $CRON_SECRET
 
 Envía recordatorios 24h y 2h antes si aún no se enviaron.
 
+## Comunicaciones al cliente (emails transaccionales)
+
+- Catálogo y textos por defecto: `src/domain/communications/catalog.ts` — Reserva confirmada, recibida, solicitud de grupo, validada, modificada, cancelada, recordatorio de reconfirmación, reconfirmada y no presentado.
+- Plantillas por local: modelo `VenueEmailTemplate` (asunto, cuerpo, imagen, activo). `subject/body` nulos = texto por defecto. Render puro en `communications/render.ts` (se usa también para la vista previa en el panel). Variables `{{nombre}}`, `{{fecha}}`, `{{hora}}`, `{{personas}}`, `{{local}}`, `{{enlace_gestionar}}`, `{{enlace_cancelar}}`, `{{enlace_reconfirmar}}`…; `**negrita**` y `[Botón](url)`.
+- Ajustes por local: `VenueCommunicationSettings` (validación manual → reservas online en `PENDING` + «recibida»; umbral de grupo → «solicitud de grupo»; reconfirmación y días antes).
+- Panel: Ajustes → pestaña **Comunicaciones** (`/dashboard/settings?tab=communications`).
+- Envíos: los dispara `domain/reservations/service.ts` (`createReservation` / `updateReservation`) vía `notificationsForUpdate`; `sendReservationNotification` evita duplicados de los tipos de un solo envío consultando `NotificationLog`. Sin `RESEND_API_KEY` se loguea en consola.
+- Enlace público firmado (HMAC, `RESERVATION_LINK_SECRET` o `AUTH_SECRET`): `/r/<token>` para ver, reconfirmar o cancelar (respeta `cancellationHours`). La reconfirmación se guarda en `Reservation.reconfirmedAt` y se muestra en el panel.
+- Imágenes: `POST /api/uploads` (staff) guarda en `UPLOADS_DIR`, `GET /api/uploads/<venueId>/<archivo>` las sirve.
+
+```
+GET /api/cron/reconfirmations
+Authorization: Bearer $CRON_SECRET
+```
+
+Envía el recordatorio de reconfirmación N días antes (por local) a reservas `CONFIRMED` sin reconfirmar. Programar cada hora.
+
 En **producción (Vercel)**, los crons de `vercel.json` invocan `/api/cron/reminders` y `/api/cron/campaigns` cada hora. Vercel envía `Authorization: Bearer $CRON_SECRET` si la variable está definida en el proyecto. En **local/Docker**, usa `curl` con el mismo header o deja `CRON_SECRET=docker-cron-secret` del compose.
 
 ## Deploy

@@ -91,6 +91,8 @@ export async function POST(
       notes: payload.externalId
         ? `Importado desde ${provider}: ${payload.externalId}`
         : `Importado desde ${provider}`,
+      // La plataforma de origen ya avisa al cliente: no duplicamos emails.
+      notify: false,
     });
 
     return NextResponse.json({

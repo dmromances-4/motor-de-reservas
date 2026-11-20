@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CheckCheck } from "lucide-react";
 import { notFound, redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -9,8 +10,18 @@ import { formatDate, formatTime } from "@/lib/utils";
 import { ServedBySelect } from "@/components/dashboard/served-by-select";
 import { StatusPill, statusLabel } from "@/components/dashboard/status-legend";
 import { effectiveStatus } from "@/domain/reservations/status";
+import { EMAIL_TEMPLATE_DEFAULTS } from "@/domain/communications/catalog";
 
 type Props = { params: Promise<{ id: string }> };
+
+const NOTIFICATION_LABELS: Record<string, string> = {
+  ...Object.fromEntries(
+    Object.values(EMAIL_TEMPLATE_DEFAULTS).map((d) => [d.type, d.label]),
+  ),
+  REMINDER_24H: "Recordatorio 24 h",
+  REMINDER_2H: "Recordatorio 2 h",
+  WAITLIST: "Lista de espera",
+};
 
 export default async function ReservationDetailPage({ params }: Props) {
   const session = await auth();
@@ -26,6 +37,7 @@ export default async function ReservationDetailPage({ params }: Props) {
       statusHistory: { orderBy: { createdAt: "desc" } },
       tables: { include: { table: true } },
       servedBy: { select: { id: true, name: true } },
+      notificationLogs: { orderBy: { createdAt: "desc" }, take: 20 },
     },
   });
 
@@ -64,7 +76,18 @@ export default async function ReservationDetailPage({ params }: Props) {
             · {formatTime(reservation.dateTime, reservation.venue.timezone)}
           </p>
         </div>
-        <StatusPill status={displayStatus} />
+        <div className="flex items-center gap-2">
+          {reservation.reconfirmedAt && (
+            <span className="inline-flex items-center gap-1 text-sm text-emerald-700">
+              <CheckCheck className="h-4 w-4" aria-hidden />
+              Reconfirmada el{" "}
+              {reservation.reconfirmedAt.toLocaleString("es-ES", {
+                timeZone: reservation.venue.timezone,
+              })}
+            </span>
+          )}
+          <StatusPill status={displayStatus} />
+        </div>
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -133,6 +156,33 @@ export default async function ReservationDetailPage({ params }: Props) {
           </CardContent>
         </Card>
       </div>
+
+      {reservation.notificationLogs.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Emails al cliente</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <ul className="space-y-2 text-sm">
+              {reservation.notificationLogs.map((n) => (
+                <li key={n.id} className="flex justify-between border-b pb-2">
+                  <span>
+                    {NOTIFICATION_LABELS[n.type] ?? n.type}
+                    <span
+                      className={`ml-2 text-xs ${n.status === "FAILED" ? "text-red-600" : "text-zinc-500"}`}
+                    >
+                      {n.status === "SENT" ? "enviado" : n.status === "FAILED" ? "fallido" : "pendiente"}
+                    </span>
+                  </span>
+                  <span className="text-zinc-500">
+                    {(n.sentAt ?? n.createdAt).toLocaleString("es-ES")}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
+      )}
 
       <Card>
         <CardHeader>

@@ -44,6 +44,7 @@ export function BookingWidget({
   const [confirmation, setConfirmation] = useState<{
     code: string;
     dateTime: string;
+    pending: boolean;
   } | null>(null);
   const [form, setForm] = useState({
     firstName: "",
@@ -168,6 +169,7 @@ export function BookingWidget({
     setConfirmation({
       code: data.reservation.confirmationCode,
       dateTime: data.reservation.dateTime,
+      pending: ["PENDING", "GROUP_REQUESTED"].includes(data.reservation.status),
     });
     setStep(4);
   }
@@ -389,7 +391,7 @@ export function BookingWidget({
         {step === 4 && confirmation && (
           <div className="space-y-3 text-center">
             <p className="font-display text-lg font-semibold text-emerald-600">
-              ¡Reserva confirmada!
+              {confirmation.pending ? "¡Solicitud recibida!" : "¡Reserva confirmada!"}
             </p>
             <p className="text-sm" style={{ color: "var(--text)" }}>
               {formatTime(confirmation.dateTime, venue.timezone)}
@@ -398,7 +400,9 @@ export function BookingWidget({
               Código: <strong>{confirmation.code}</strong>
             </p>
             <p className="text-xs" style={{ color: "var(--muted)" }}>
-              Recibirás un email de confirmación.
+              {confirmation.pending
+                ? "El local revisará tu solicitud y te enviará la confirmación por email."
+                : "Recibirás un email de confirmación."}
             </p>
           </div>
         )}
