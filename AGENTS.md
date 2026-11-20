@@ -8,6 +8,7 @@ This version has breaking changes — APIs, conventions, and file structure may 
 
 - Arquitectura: `docs/ARCHITECTURE.md`
 - Skills + mapa de capas: `docs/SKILLS-AND-ARCHITECTURE.md`
+- Roadmap de producto: `docs/ROADMAP.md`
 - Agente IA (Fase 0+): `docs/AI-AGENT-ROADMAP.md`
 
 Regla: la lógica de negocio vive en `src/domain/`; no duplicar anti-overbooking fuera de `availability/engine.ts` y `reservations/service.ts`.
