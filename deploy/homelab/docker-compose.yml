@@ -1,0 +1,43 @@
+# Homelab deployment. Run from the repo root:
+#   docker compose -p motor-de-reservas --env-file .env -f deploy/homelab/docker-compose.yml up -d --build
+# Requires ./.env (repo root) with POSTGRES_PASSWORD, AUTH_SECRET, CRON_SECRET, etc.
+name: motor-de-reservas
+services:
+  motor-de-reservas-db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: motor
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: motor_reservas
+    volumes:
+      - ${DATA_DIR:-/srv/data/motor-de-reservas}/postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U motor -d motor_reservas"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  motor-de-reservas-app:
+    build:
+      context: ../..
+      dockerfile: deploy/homelab/Dockerfile
+      args:
+        NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-}
+        NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: ${NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY:-}
+        NEXT_PUBLIC_GOOGLE_MAPS_API_KEY: ${NEXT_PUBLIC_GOOGLE_MAPS_API_KEY:-}
+    image: motor-de-reservas-app:latest
+    restart: unless-stopped
+    env_file: ../../.env
+    environment:
+      DATABASE_URL: postgresql://motor:${POSTGRES_PASSWORD}@motor-de-reservas-db:5432/motor_reservas
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    # Solo loopback (Caddy https :13300) + docker0 (chequeos del panel miserver). 2026-11-09
+    ports:
+      - "127.0.0.1:3300:3000"
+      - "172.17.0.1:3300:3000"
+    depends_on:
+      motor-de-reservas-db:
+        condition: service_healthy

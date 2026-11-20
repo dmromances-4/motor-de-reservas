@@ -7,13 +7,17 @@ import {
 import { sendReservationNotification } from "@/domain/notifications/service";
 import { optimizeTableAssignment } from "@/domain/agent/table-optimizer";
 import { prisma } from "@/lib/prisma";
-import { auditToolCall, channelToReservationSource } from "@/domain/agent/tools/shared";
+import {
+  auditToolCall,
+  channelToReservationSource,
+  partySizeSchema,
+} from "@/domain/agent/tools/shared";
 import type { AgentToolContext, ToolExecutionResult } from "@/domain/agent/types";
 
 const createReservationToolSchema = z.object({
   serviceId: z.string().min(1),
   dateTime: z.string().datetime(),
-  partySize: z.number().int().min(1).max(50),
+  partySize: partySizeSchema,
   firstName: z.string().min(1).max(100),
   lastName: z.string().max(100).optional(),
   email: z.string().email(),
@@ -24,7 +28,7 @@ const createReservationToolSchema = z.object({
 
 const modifyReservationSchema = z.object({
   reservationId: z.string().min(1),
-  partySize: z.number().int().min(1).max(50).optional(),
+  partySize: partySizeSchema.optional(),
   dateTime: z.string().datetime().optional(),
   notes: z.string().max(500).optional(),
 });

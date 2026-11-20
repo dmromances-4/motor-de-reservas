@@ -1,12 +1,12 @@
 import { tool } from "ai";
 import { z } from "zod";
 import { optimizeTableAssignment } from "@/domain/agent/table-optimizer";
-import { auditToolCall } from "@/domain/agent/tools/shared";
+import { auditToolCall, partySizeSchema } from "@/domain/agent/tools/shared";
 import type { AgentToolContext, ToolExecutionResult } from "@/domain/agent/types";
 
 const tableOptimizeSchema = z.object({
   dateTime: z.string().datetime(),
-  partySize: z.number().int().min(1).max(50),
+  partySize: partySizeSchema,
   serviceId: z.string().optional(),
 });
 

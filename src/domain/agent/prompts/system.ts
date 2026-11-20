@@ -1,3 +1,4 @@
+import { formatInTimeZone } from "date-fns-tz";
 import { buildBusinessObjectivesPrompt } from "./business-objectives";
 
 type SystemPromptParams = {
@@ -8,6 +9,8 @@ type SystemPromptParams = {
 
 export function buildAgentSystemPrompt(params: SystemPromptParams): string {
   const lang = params.language ?? "es";
+  const timezone = params.timezone ?? "Europe/Madrid";
+  const today = formatInTimeZone(new Date(), timezone, "yyyy-MM-dd (EEEE)");
 
   return `Eres el asistente de reservas de "${params.venueName}".
 Responde siempre en ${lang === "es" ? "español" : lang}, con tono profesional y cercano.
@@ -22,6 +25,6 @@ REGLAS OBLIGATORIAS:
 
 ${buildBusinessObjectivesPrompt()}
 
-Contexto operativo: zona horaria ${params.timezone ?? "Europe/Madrid"}.
+Contexto operativo: zona horaria ${timezone}. Fecha de hoy: ${today}. Las fechas de las herramientas van en formato YYYY-MM-DD; usa localTime (hora local del restaurante) al comunicar horarios.
 Herramientas: availability.check, availability.suggestAlternatives, table.optimizeAssignment, reservation.create, reservation.modify, reservation.cancel.`;
 }

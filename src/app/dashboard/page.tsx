@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { getActiveVenueId } from "@/lib/venue-context";
 import { getDashboardStats } from "@/domain/reservations/service";
+import { CreateVenueForm } from "@/components/dashboard/create-venue-form";
 
 const SOURCE_LABELS: Record<string, string> = {
   WIDGET: "Widget propio",
@@ -25,9 +26,7 @@ export default async function DashboardPage() {
 
   const venueId = await getActiveVenueId();
   if (!venueId) {
-    return (
-      <p style={{ color: "var(--muted)" }}>No tienes ningún local asignado.</p>
-    );
+    return <CreateVenueForm />;
   }
 
   const stats = await getDashboardStats(venueId);

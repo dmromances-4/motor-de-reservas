@@ -1,22 +1,5 @@
 import { z } from "zod";
 
-const optionalPhone = z
-  .string()
-  .optional()
-  .transform((v) => {
-    const trimmed = v?.trim();
-    return trimmed ? trimmed : undefined;
-  })
-  .pipe(z.string().min(6).max(20).optional());
-
-const optionalText = z
-  .string()
-  .optional()
-  .transform((v) => {
-    const trimmed = v?.trim();
-    return trimmed ? trimmed : undefined;
-  });
-
 export const availabilityQuerySchema = z.object({
   venueId: z.string().optional(),
   slug: z.string().optional(),
@@ -33,11 +16,11 @@ export const createReservationSchema = z.object({
   firstName: z.string().min(1).max(100),
   lastName: z.string().max(100).optional(),
   email: z.string().email(),
-  phone: optionalPhone,
-  notes: optionalText.pipe(z.string().max(500).optional()),
-  allergies: optionalText.pipe(z.string().max(500).optional()),
+  phone: z.string().min(6).max(20).optional(),
+  notes: z.string().max(500).optional(),
+  allergies: z.string().max(500).optional(),
   source: z.enum(["WIDGET", "PHONE", "WALK_IN", "MARKETPLACE"]).default("WIDGET"),
-  promoCode: optionalText.pipe(z.string().max(32).optional()),
+  promoCode: z.string().max(32).optional(),
 });
 
 export const updateReservationSchema = z.object({
@@ -55,6 +38,9 @@ export const signupSchema = z.object({
   password: z.string().min(8),
   venueName: z.string().min(2),
 });
+
+/** Venue fields asked by /signup, reused by the dashboard "create venue" flow. */
+export const createVenueSchema = signupSchema.pick({ venueName: true });
 
 export const loginSchema = z.object({
   email: z.string().email(),
@@ -86,10 +72,10 @@ export const checkoutSchema = z.object({
   firstName: z.string().min(1).max(100),
   lastName: z.string().max(100).optional(),
   email: z.string().email(),
-  phone: optionalPhone,
-  notes: optionalText.pipe(z.string().max(500).optional()),
-  allergies: optionalText.pipe(z.string().max(500).optional()),
-  promoCode: optionalText.pipe(z.string().max(32).optional()),
+  phone: z.string().min(6).max(20).optional(),
+  notes: z.string().max(500).optional(),
+  allergies: z.string().max(500).optional(),
+  promoCode: z.string().max(32).optional(),
 });
 
 export const reviewSchema = z.object({

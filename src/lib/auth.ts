@@ -25,7 +25,7 @@ declare module "next-auth" {
   }
 }
 
-export const { handlers, auth, signIn, signOut } = NextAuth({
+export const { handlers, auth, signIn, signOut, unstable_update } = NextAuth({
   trustHost: true,
   session: { strategy: "jwt" },
   pages: {
@@ -77,7 +77,22 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     }),
   ],
   callbacks: {
-    async jwt({ token, user }) {
+    async jwt({ token, user, trigger }) {
+      if (trigger === "update" && token.id) {
+        // Reload memberships from the DB (e.g. after creating a venue).
+        const memberships = await prisma.membership.findMany({
+          where: { userId: token.id as string },
+          include: { venue: true },
+          orderBy: { createdAt: "asc" },
+        });
+        token.memberships = memberships.map((m) => ({
+          venueId: m.venueId,
+          role: m.role,
+          venueName: m.venue.name,
+          venueSlug: m.venue.slug,
+        }));
+        return token;
+      }
       if (user) {
         token.id = user.id;
         token.accountType = (user as { accountType?: AccountType }).accountType;

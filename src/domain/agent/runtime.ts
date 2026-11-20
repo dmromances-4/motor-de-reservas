@@ -93,7 +93,7 @@ export async function runAgentTurn(
 
   if (!model) {
     const fallback =
-      "El asistente de IA no está configurado (falta GOOGLE_GENERATIVE_AI_API_KEY u OPENAI_API_KEY).";
+      "El asistente de IA no está configurado (falta GOOGLE_GENERATIVE_AI_API_KEY, OPENAI_API_KEY o AI_PROVIDER=ollama).";
     await saveAgentMessage({
       conversationId: conversation.id,
       role: "assistant",

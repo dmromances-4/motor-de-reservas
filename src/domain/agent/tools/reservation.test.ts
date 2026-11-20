@@ -26,7 +26,7 @@ import { prisma } from "@/lib/prisma";
 
 const ctx = {
   venueId: "venue-1",
-  venueSlug: "la-trattoria",
+  venueSlug: "la-trattoria-demo",
   channel: "internal" as const,
   agentTableOptimizationEnabled: false,
 };

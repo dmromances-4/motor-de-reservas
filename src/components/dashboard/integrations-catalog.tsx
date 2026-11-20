@@ -52,9 +52,7 @@ export function IntegrationsCatalog({
     title: string;
   } | null>(null);
   const [search, setSearch] = useState("");
-  const [category, setCategory] = useState<IntegrationCategory | "all">(
-    "booking_channels",
-  );
+  const [category, setCategory] = useState<IntegrationCategory | "all">("all");
 
   function resolveStats(def: IntegrationDefinition) {
     if (def.statsKey) {

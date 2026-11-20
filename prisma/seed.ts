@@ -2,192 +2,653 @@ import "dotenv/config";
 import bcrypt from "bcryptjs";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/client";
-import { seedExampleVenues } from "./seed-example-venues";
-import { seedIntegrationsDemo } from "./seed-integrations";
+import { addDays, setHours, setMinutes } from "date-fns";
+import {
+  EUROPE_GUIDE_VENUES,
+  type GuideVenueSeed,
+} from "./data/europe-guides-venues";
+import { coordsForCity } from "./data/city-coordinates";
+import type {
+  AverageTicketRange,
+  DressCode,
+} from "../src/generated/prisma/client";
 
-const prisma = new PrismaClient({
-  adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL! }),
+const adapter = new PrismaPg({
+  connectionString: process.env.DATABASE_URL!,
 });
+const prisma = new PrismaClient({ adapter });
+
+const CUISINE_LABEL_MAP: Record<string, string> = {
+  Creativa: "CREATIVE",
+  Italiana: "ITALIAN",
+  Japonesa: "JAPANESE",
+  Española: "SPANISH",
+  Francesa: "FRENCH",
+  Mediterránea: "MEDITERRANEAN",
+  Fusión: "FUSION",
+  Asador: "GRILL",
+  Marisquería: "SEAFOOD",
+};
+
+function toCuisineTypes(label: string): string[] {
+  return [CUISINE_LABEL_MAP[label] ?? label.toUpperCase().replace(/\s+/g, "_")];
+}
+
+function toTicketRange(n: number): AverageTicketRange {
+  const ranges: AverageTicketRange[] = [
+    "LT_15",
+    "RANGE_15_30",
+    "RANGE_30_50",
+    "GT_50",
+  ];
+  return ranges[n - 1] ?? "RANGE_15_30";
+}
+
+type EnrichedVenueProfile = {
+  establishmentTypes: string[];
+  idealFor: string[];
+  venueFeatures: string[];
+  preferenceTags: string[];
+  dressCode: DressCode | null;
+  signatureDishes: string[];
+  neighborhood: string | null;
+  hasDailyMenu: boolean;
+  dailyMenuDescription: string | null;
+  instagramUrl: string | null;
+  tripAdvisorUrl: string | null;
+  theForkUrl: string | null;
+  tiktokUrl: string | null;
+};
+
+function enrichGuideVenue(seed: GuideVenueSeed): EnrichedVenueProfile {
+  const isTopTier =
+    (seed.michelinStars ?? 0) >= 2 ||
+    seed.awardBadges.includes("FIFTY_BEST") ||
+    seed.averageTicketRange >= 4;
+  const isPremium =
+    seed.averageTicketRange >= 3 || (seed.michelinStars ?? 0) >= 1;
+
+  const preferenceTags = seed.preferenceTags ?? [
+    "card_payment",
+    ...(seed.averageTicketRange <= 2 ? (["cash"] as const) : []),
+    ...(isPremium ? (["allergy_adaptable"] as const) : []),
+    "air_conditioning",
+  ];
+
+  return {
+    establishmentTypes: seed.establishmentTypes ?? ["RESTAURANT"],
+    idealFor:
+      seed.idealFor ??
+      (isTopTier
+        ? ["CELEBRATIONS", "ROMANTIC", "BUSINESS"]
+        : isPremium
+          ? ["ROMANTIC", "GROUPS"]
+          : ["FAMILIES", "GROUPS"]),
+    venueFeatures:
+      seed.venueFeatures ??
+      (isTopTier
+        ? ["PRIVATE_ROOM", "OPEN_KITCHEN"]
+        : isPremium
+          ? ["OPEN_KITCHEN"]
+          : []),
+    preferenceTags: [...preferenceTags],
+    dressCode:
+      (seed.dressCode as DressCode | undefined) ??
+      (isTopTier ? "ELEGANT" : isPremium ? "SMART_CASUAL" : "CASUAL"),
+    signatureDishes: seed.signatureDishes ?? [],
+    neighborhood: seed.neighborhood ?? null,
+    hasDailyMenu: seed.hasDailyMenu ?? false,
+    dailyMenuDescription: seed.dailyMenuDescription ?? null,
+    instagramUrl: seed.instagramUrl ?? null,
+    tripAdvisorUrl: seed.tripAdvisorUrl ?? null,
+    theForkUrl: seed.theForkUrl ?? null,
+    tiktokUrl: seed.tiktokUrl ?? null,
+  };
+}
 
 async function main() {
-  const passwordHash = await bcrypt.hash("password123", 10);
+  await prisma.posSyncLog.deleteMany();
+  await prisma.posIntegration.deleteMany();
+  await prisma.campaignDelivery.deleteMany();
+  await prisma.campaign.deleteMany();
+  await prisma.promoRedemption.deleteMany();
+  await prisma.promoCode.deleteMany();
+  await prisma.guestNote.deleteMany();
+  await prisma.guestSegment.deleteMany();
+  await prisma.paymentEvent.deleteMany();
+  await prisma.review.deleteMany();
+  await prisma.favorite.deleteMany();
+  await prisma.notificationLog.deleteMany();
+  await prisma.reservationStatusHistory.deleteMany();
+  await prisma.reservationTable.deleteMany();
+  await prisma.reservation.deleteMany();
+  await prisma.waitlistEntry.deleteMany();
+  await prisma.availabilityBlock.deleteMany();
+  await prisma.closureException.deleteMany();
+  await prisma.serviceSchedule.deleteMany();
+  await prisma.service.deleteMany();
+  await prisma.table.deleteMany();
+  await prisma.zone.deleteMany();
+  await prisma.guest.deleteMany();
+  await prisma.membership.deleteMany();
+  await prisma.venue.deleteMany();
+  await prisma.organization.deleteMany();
+  await prisma.user.deleteMany();
 
-  const org = await prisma.organization.upsert({
-    where: { id: "seed-org" },
-    update: {},
-    create: {
-      id: "seed-org",
-      name: "Grupo Demo",
-    },
+  const passwordHash = await bcrypt.hash("demo1234", 10);
+
+  const org = await prisma.organization.create({
+    data: { name: "Grupo Demo" },
   });
 
-  const venue = await prisma.venue.upsert({
-    where: { slug: "la-trattoria" },
-    update: {
-      capacityMode: "tables",
-      totalCapacity: 40,
-    },
-    create: {
+  const demoVenue = await prisma.venue.create({
+    data: {
       organizationId: org.id,
-      slug: "la-trattoria",
-      name: "La Trattoria",
+      slug: "la-trattoria-demo",
+      name: "La Trattoria Demo",
       address: "Calle Mayor 12, Madrid",
-      city: "Madrid",
+      phone: "+34 600 000 000",
       timezone: "Europe/Madrid",
-      isActive: true,
-      isListedOnMarketplace: true,
-      description: "Restaurante italiano de demostración.",
-      cuisineTypes: ["Italiana"],
-      establishmentTypes: ["Restaurante"],
-      neighborhood: "Centro",
-      capacityMode: "tables",
       totalCapacity: 40,
+      maxPartySize: 10,
+      bufferMinutes: 15,
+      slotIntervalMinutes: 15,
+      primaryColor: "#b45309",
+      city: "Madrid",
+      cuisineTypes: ["ITALIAN"],
+      averageTicketRange: "RANGE_15_30",
+      isListedOnMarketplace: true,
+      description: "Auténtica cocina italiana en el centro de Madrid.",
+      coverImageUrl: "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=800",
+      depositAmountCents: 1000,
+      capacityMode: "tables",
+      marketplaceCommissionBps: 300,
+      averageRating: 4.5,
+      reviewCount: 2,
+      establishmentTypes: ["RESTAURANT"],
+      signatureDishes: ["Carbonara", "Risotto ai funghi", "Tiramisú"],
+      idealFor: ["FAMILIES", "ROMANTIC", "GROUPS"],
+      venueFeatures: ["INDOOR_TERRACE", "OPEN_KITCHEN"],
+      neighborhood: "Centro",
+      hasDailyMenu: true,
+      dailyMenuDescription: "Menú del día 14,90€ de lunes a viernes",
+      preferenceTags: [
+        "vegetarian",
+        "gluten_free",
+        "card_payment",
+        "kids_welcome",
+        "air_conditioning",
+      ],
+      dressCode: "CASUAL",
+      instagramUrl: "https://instagram.com/latrattoriademo",
+      theForkUrl: "https://www.thefork.es/restaurant/la-trattoria-demo",
+      agentChatEnabled: true,
+      ...coordsForCity("Madrid", 0)!,
     },
   });
 
-  const owner = await prisma.user.upsert({
-    where: { email: "owner@demo.local" },
-    update: {},
-    create: {
-      email: "owner@demo.local",
-      name: "Ana Propietaria",
+  const sushiBar = await prisma.venue.create({
+    data: {
+      organizationId: org.id,
+      slug: "sushi-zen-madrid",
+      name: "Sushi Zen",
+      address: "Gran Vía 45, Madrid",
+      timezone: "Europe/Madrid",
+      totalCapacity: 30,
+      maxPartySize: 8,
+      bufferMinutes: 15,
+      slotIntervalMinutes: 15,
+      primaryColor: "#1e3a5f",
+      city: "Madrid",
+      cuisineTypes: ["JAPANESE"],
+      averageTicketRange: "RANGE_30_50",
+      isListedOnMarketplace: true,
+      description: "Sushi y omakase en un ambiente minimalista.",
+      coverImageUrl: "https://images.unsplash.com/photo-1579871494447-9811cf80d66c?w=800",
+      depositAmountCents: 0,
+      marketplaceCommissionBps: 300,
+      averageRating: 4.8,
+      reviewCount: 1,
+      ...coordsForCity("Madrid", 1)!,
+    },
+  });
+
+  const tapas = await prisma.venue.create({
+    data: {
+      organizationId: org.id,
+      slug: "taberna-del-sur",
+      name: "Taberna del Sur",
+      address: "Calle Sierpes 8, Sevilla",
+      timezone: "Europe/Madrid",
+      totalCapacity: 50,
+      maxPartySize: 12,
+      bufferMinutes: 10,
+      slotIntervalMinutes: 15,
+      primaryColor: "#92400e",
+      city: "Sevilla",
+      cuisineTypes: ["SPANISH"],
+      averageTicketRange: "LT_15",
+      isListedOnMarketplace: true,
+      description: "Tapas tradicionales y vinos andaluces.",
+      depositAmountCents: 500,
+      marketplaceCommissionBps: 250,
+      averageRating: 4.2,
+      reviewCount: 0,
+      ...coordsForCity("Sevilla", 0)!,
+    },
+  });
+
+  const owner = await prisma.user.create({
+    data: {
+      email: "owner@demo.com",
+      name: "Dueño Demo",
       passwordHash,
       accountType: "STAFF",
-      isSuperAdmin: false,
+      memberships: {
+        create: {
+          venueId: demoVenue.id,
+          role: "OWNER",
+        },
+      },
     },
   });
 
-  await prisma.membership.upsert({
-    where: {
-      userId_venueId: { userId: owner.id, venueId: venue.id },
-    },
-    update: { role: "OWNER" },
-    create: {
-      userId: owner.id,
-      venueId: venue.id,
-      role: "OWNER",
-    },
-  });
-
-  await prisma.user.upsert({
-    where: { email: "diner@demo.local" },
-    update: {},
-    create: {
-      email: "diner@demo.local",
-      name: "Carlos Comensal",
+  const diner = await prisma.user.create({
+    data: {
+      email: "diner@demo.com",
+      name: "Comensal Demo",
       passwordHash,
       accountType: "DINER",
       loyaltyPoints: 100,
-      referralCode: "DEMO-DINER",
     },
   });
 
-  const service = await prisma.service.upsert({
-    where: { id: "seed-service-comida" },
-    update: {
-      maxCoversPerSlot: 24,
-      maxReservationsPerSlot: 6,
-    },
-    create: {
-      id: "seed-service-comida",
-      venueId: venue.id,
+  async function setupVenueServices(venueId: string) {
+    const cena = await prisma.service.create({
+      data: {
+        venueId,
+        name: "Cena",
+        sortOrder: 0,
+        durationMinutes: 120,
+        schedules: {
+          create: [0, 1, 2, 3, 4, 5, 6].map((day) => ({
+            dayOfWeek: day,
+            openTime: "20:00",
+            closeTime: "23:30",
+          })),
+        },
+      },
+    });
+
+    await prisma.zone.create({
+      data: {
+        venueId,
+        name: "Salón",
+        tables: {
+          create: [
+            { name: "Mesa 1", minCapacity: 2, maxCapacity: 4 },
+            { name: "Mesa 2", minCapacity: 2, maxCapacity: 4 },
+          ],
+        },
+      },
+    });
+
+    return cena;
+  }
+
+  const comida = await prisma.service.create({
+    data: {
+      venueId: demoVenue.id,
       name: "Comida",
+      sortOrder: 0,
       durationMinutes: 90,
-      maxCoversPerSlot: 24,
-      maxReservationsPerSlot: 6,
-      sortOrder: 0,
+      schedules: {
+        create: [1, 2, 3, 4, 5, 6].map((day) => ({
+          dayOfWeek: day,
+          openTime: "13:00",
+          closeTime: "16:00",
+        })),
+      },
     },
   });
 
-  const scheduleDays = [1, 2, 3, 4, 5, 6];
-  for (const dayOfWeek of scheduleDays) {
-    await prisma.serviceSchedule.upsert({
-      where: {
-        serviceId_dayOfWeek: { serviceId: service.id, dayOfWeek },
+  const cena = await prisma.service.create({
+    data: {
+      venueId: demoVenue.id,
+      name: "Cena",
+      sortOrder: 1,
+      durationMinutes: 120,
+      schedules: {
+        create: [0, 1, 2, 3, 4, 5, 6].map((day) => ({
+          dayOfWeek: day,
+          openTime: "20:00",
+          closeTime: "23:30",
+        })),
       },
-      update: { openTime: "13:00", closeTime: "23:30", isActive: true },
-      create: {
-        serviceId: service.id,
-        dayOfWeek,
-        openTime: "13:00",
-        closeTime: "23:30",
-        isActive: true,
-      },
-    });
-  }
-
-  const zone = await prisma.zone.upsert({
-    where: { id: "seed-zone-sala" },
-    update: {},
-    create: {
-      id: "seed-zone-sala",
-      venueId: venue.id,
-      name: "Sala principal",
-      sortOrder: 0,
-      layoutWidth: 900,
-      layoutHeight: 600,
     },
   });
 
-  const demoTables = [
-    { id: "seed-table-1", name: "Mesa 1", minCapacity: 2, maxCapacity: 4, posX: 80, posY: 80 },
-    { id: "seed-table-2", name: "Mesa 2", minCapacity: 2, maxCapacity: 4, posX: 220, posY: 80 },
-    { id: "seed-table-3", name: "Mesa 3", minCapacity: 4, maxCapacity: 6, posX: 360, posY: 80 },
-    { id: "seed-table-4", name: "Mesa 4", minCapacity: 4, maxCapacity: 6, posX: 500, posY: 80 },
-    { id: "seed-table-5", name: "Mesa 5", minCapacity: 2, maxCapacity: 2, posX: 120, posY: 260 },
-    { id: "seed-table-6", name: "Barra 1", minCapacity: 1, maxCapacity: 2, posX: 320, posY: 280, shape: "rect", width: 120, height: 60 },
-    { id: "seed-table-7", name: "Terraza 1", minCapacity: 2, maxCapacity: 4, posX: 600, posY: 260 },
-    { id: "seed-table-8", name: "Terraza 2", minCapacity: 4, maxCapacity: 8, posX: 720, posY: 260 },
-  ] as const;
+  await setupVenueServices(sushiBar.id);
+  await setupVenueServices(tapas.id);
 
-  for (const table of demoTables) {
-    await prisma.table.upsert({
-      where: { id: table.id },
-      update: {
-        zoneId: zone.id,
-        name: table.name,
-        minCapacity: table.minCapacity,
-        maxCapacity: table.maxCapacity,
-        posX: table.posX,
-        posY: table.posY,
-        width: "width" in table ? table.width : 80,
-        height: "height" in table ? table.height : 80,
-        shape: "shape" in table ? table.shape : "round",
-      },
-      create: {
-        id: table.id,
-        zoneId: zone.id,
-        name: table.name,
-        minCapacity: table.minCapacity,
-        maxCapacity: table.maxCapacity,
-        posX: table.posX,
-        posY: table.posY,
-        width: "width" in table ? table.width : 80,
-        height: "height" in table ? table.height : 80,
-        shape: "shape" in table ? table.shape : "round",
+  for (let i = 0; i < EUROPE_GUIDE_VENUES.length; i++) {
+    const guideVenue = EUROPE_GUIDE_VENUES[i];
+    const profile = enrichGuideVenue(guideVenue);
+    const coords = coordsForCity(guideVenue.city, i);
+    const created = await prisma.venue.create({
+      data: {
+        organizationId: org.id,
+        slug: guideVenue.slug,
+        name: guideVenue.name,
+        address: guideVenue.address,
+        timezone: guideVenue.timezone,
+        totalCapacity: 24,
+        maxPartySize: 8,
+        bufferMinutes: 15,
+        slotIntervalMinutes: 15,
+        primaryColor: "#1a1a2e",
+        city: guideVenue.city,
+        cuisineTypes: toCuisineTypes(guideVenue.cuisineTypes),
+        averageTicketRange: toTicketRange(guideVenue.averageTicketRange),
+        isListedOnMarketplace: true,
+        description: guideVenue.description,
+        coverImageUrl: guideVenue.coverImageUrl,
+        depositAmountCents: guideVenue.depositAmountCents,
+        marketplaceCommissionBps: 300,
+        awardBadges: guideVenue.awardBadges,
+        michelinStars: guideVenue.michelinStars,
+        fiftyBestRank: guideVenue.fiftyBestRank,
+        averageRating: guideVenue.averageRating,
+        reviewCount: guideVenue.reviewCount,
+        ...(coords ?? {}),
+        ...profile,
       },
     });
+    await setupVenueServices(created.id);
   }
 
-  const integrationStats = await seedIntegrationsDemo(prisma, venue.id, service.id);
+  const zone = await prisma.zone.create({
+    data: {
+      venueId: demoVenue.id,
+      name: "Salón",
+      layoutWidth: 640,
+      layoutHeight: 400,
+      tables: {
+        create: [
+          {
+            name: "Mesa 1",
+            minCapacity: 2,
+            maxCapacity: 4,
+            posX: 40,
+            posY: 40,
+            width: 80,
+            height: 60,
+          },
+          {
+            name: "Mesa 2",
+            minCapacity: 2,
+            maxCapacity: 4,
+            posX: 160,
+            posY: 40,
+            width: 80,
+            height: 60,
+          },
+          {
+            name: "Mesa 3",
+            minCapacity: 4,
+            maxCapacity: 6,
+            posX: 280,
+            posY: 40,
+            width: 100,
+            height: 70,
+          },
+        ],
+      },
+    },
+  });
 
-  const { upserted, skipped } = await seedExampleVenues(prisma, org.id);
-
-  console.log("Seed complete:");
-  console.log("  Staff: owner@demo.local / password123");
-  console.log("  Diner: diner@demo.local / password123");
-  console.log(`  Venue: /book/${venue.slug}`);
-  console.log(`  Example venues: ${upserted} imported, ${skipped} skipped`);
-  console.log(
-    `  Integrations demo: ${integrationStats.connections} conexiones, ${integrationStats.syncLogs} sync logs, ${integrationStats.channelReservations} reservas canal`,
+  const guests = await Promise.all(
+    [
+      {
+        firstName: "Ana",
+        lastName: "García",
+        email: "ana@example.com",
+        phone: "+34600000001",
+        tags: ["vip"],
+        marketingEmail: true,
+        marketingSms: true,
+        visitCount: 3,
+      },
+      {
+        firstName: "Luis",
+        lastName: "Martín",
+        email: "luis@example.com",
+        phone: "+34600000002",
+        tags: ["vip"],
+        marketingEmail: true,
+        visitCount: 2,
+      },
+      {
+        firstName: "Elena",
+        lastName: "Ruiz",
+        email: "elena@example.com",
+        phone: "+34600000003",
+        marketingEmail: true,
+        marketingWhatsapp: true,
+        visitCount: 1,
+      },
+      {
+        firstName: "Carlos",
+        lastName: "López",
+        email: "carlos@example.com",
+        visitCount: 1,
+      },
+      {
+        firstName: "Marta",
+        lastName: "Sanz",
+        email: "marta@example.com",
+        visitCount: 1,
+      },
+    ].map((g) =>
+      prisma.guest.create({
+        data: { venueId: demoVenue.id, ...g },
+      }),
+    ),
   );
+
+  await prisma.guestSegment.create({
+    data: {
+      venueId: demoVenue.id,
+      name: "VIP",
+      filters: { tags: ["vip"], minVisits: 1, hasEmail: true },
+    },
+  });
+
+  const validFrom = new Date();
+  validFrom.setMonth(validFrom.getMonth() - 1);
+  const validTo = new Date();
+  validTo.setMonth(validTo.getMonth() + 6);
+
+  await prisma.promoCode.create({
+    data: {
+      venueId: demoVenue.id,
+      code: "DEMO10",
+      type: "PERCENT",
+      valuePercent: 10,
+      validFrom,
+      validTo,
+      maxUses: 100,
+      isActive: true,
+    },
+  });
+
+  const dinerGuest = await prisma.guest.create({
+    data: {
+      venueId: demoVenue.id,
+      firstName: "Comensal",
+      lastName: "Demo",
+      email: diner.email,
+      visitCount: 2,
+    },
+  });
+
+  const tomorrow = addDays(new Date(), 1);
+  const reservationTimes = [
+    setMinutes(setHours(tomorrow, 20), 0),
+    setMinutes(setHours(tomorrow, 20), 30),
+    setMinutes(setHours(tomorrow, 21), 0),
+    setMinutes(setHours(tomorrow, 21), 30),
+    setMinutes(setHours(tomorrow, 22), 0),
+  ];
+
+  const statuses = ["CONFIRMED", "CONFIRMED", "PENDING", "SEATED", "CONFIRMED"] as const;
+
+  for (let i = 0; i < guests.length; i++) {
+    await prisma.reservation.create({
+      data: {
+        venueId: demoVenue.id,
+        serviceId: cena.id,
+        guestId: guests[i].id,
+        dateTime: reservationTimes[i],
+        partySize: 2 + (i % 3),
+        durationMinutes: 120,
+        status: statuses[i],
+        source: i % 2 === 0 ? "WIDGET" : "PHONE",
+        statusHistory: {
+          create: {
+            fromStatus: null,
+            toStatus: statuses[i],
+            note: "Seed",
+          },
+        },
+      },
+    });
+  }
+
+  const completedMarketplace = await prisma.reservation.create({
+    data: {
+      venueId: demoVenue.id,
+      serviceId: cena.id,
+      guestId: dinerGuest.id,
+      dinerUserId: diner.id,
+      dateTime: addDays(new Date(), -3),
+      partySize: 2,
+      durationMinutes: 120,
+      status: "COMPLETED",
+      source: "MARKETPLACE",
+      depositAmountCents: 1000,
+      depositStatus: "PAID",
+      commissionAmountCents: 30,
+      loyaltyPointsAwarded: true,
+      statusHistory: {
+        create: {
+          fromStatus: null,
+          toStatus: "COMPLETED",
+          note: "Seed marketplace",
+        },
+      },
+    },
+  });
+
+  const sushiGuest = await prisma.guest.create({
+    data: {
+      venueId: sushiBar.id,
+      firstName: "Comensal",
+      lastName: "Demo",
+      email: diner.email,
+    },
+  });
+
+  const sushiCena = await prisma.service.findFirst({
+    where: { venueId: sushiBar.id },
+  });
+
+  const completedSushi = await prisma.reservation.create({
+    data: {
+      venueId: sushiBar.id,
+      serviceId: sushiCena!.id,
+      guestId: sushiGuest.id,
+      dinerUserId: diner.id,
+      dateTime: addDays(new Date(), -7),
+      partySize: 2,
+      durationMinutes: 120,
+      status: "COMPLETED",
+      source: "MARKETPLACE",
+      commissionAmountCents: 0,
+      loyaltyPointsAwarded: true,
+      statusHistory: {
+        create: { fromStatus: null, toStatus: "COMPLETED", note: "Seed" },
+      },
+    },
+  });
+
+  await prisma.favorite.create({
+    data: { userId: diner.id, venueId: sushiBar.id },
+  });
+
+  await prisma.review.createMany({
+    data: [
+      {
+        venueId: demoVenue.id,
+        reservationId: completedMarketplace.id,
+        userId: diner.id,
+        rating: 5,
+        comment: "Excelente pasta y servicio impecable.",
+      },
+      {
+        venueId: sushiBar.id,
+        reservationId: completedSushi.id,
+        userId: diner.id,
+        rating: 5,
+        comment: "El mejor sushi de Madrid.",
+      },
+    ],
+  });
+
+  console.log("Seed completado:");
+  console.log(`  Staff: owner@demo.com / demo1234`);
+  console.log(`  Comensal: diner@demo.com / demo1234`);
+  console.log(`  Local: ${demoVenue.slug}`);
+  console.log(`  Marketplace: /explore (${EUROPE_GUIDE_VENUES.length + 3} locales)`);
+  console.log(`  Guías: Macarfi, Michelin, 50 Best — /venues/${demoVenue.slug}`);
+  console.log(`  Widget: /book/${demoVenue.slug}`);
+  console.log(`  Owner ID: ${owner.id}`);
+  console.log(`  Diner ID: ${diner.id}`);
+  console.log(`  Comida service: ${comida.id}`);
+  console.log(`  Zona: ${zone.name}`);
+
+  await prisma.reward.createMany({
+    data: [
+      {
+        name: "5€ de descuento",
+        description: "Descuento en tu próxima reserva marketplace",
+        pointsCost: 200,
+        type: "DISCOUNT",
+        valueCents: 500,
+        sortOrder: 1,
+      },
+      {
+        name: "10€ de descuento",
+        description: "Descuento premium en reservas",
+        pointsCost: 400,
+        type: "DISCOUNT",
+        valueCents: 1000,
+        sortOrder: 2,
+      },
+      {
+        name: "Prioridad en lista de espera",
+        description: "Tu solicitud se revisa antes",
+        pointsCost: 150,
+        type: "PERK",
+        sortOrder: 3,
+      },
+    ],
+  });
 }
 
 main()
-  .catch((error) => {
-    console.error(error);
+  .catch((e) => {
+    console.error(e);
     process.exit(1);
   })
-  .finally(async () => {
-    await prisma.$disconnect();
-  });
+  .finally(() => prisma.$disconnect());

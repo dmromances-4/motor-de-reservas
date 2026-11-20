@@ -149,81 +149,81 @@ model Organization {
 }
 
 model Venue {
-  id                            String                  @id @default(cuid())
-  organizationId                String
-  slug                          String                  @unique
-  name                          String
-  address                       String?
-  phone                         String?
-  timezone                      String                  @default("Europe/Madrid")
-  currency                      String                  @default("EUR")
-  language                      String                  @default("es")
-  primaryColor                  String                  @default("#1a1a2e")
-  logoUrl                       String?
-  capacityMode                  String                  @default("simple")
-  totalCapacity                 Int                     @default(50)
-  slotIntervalMinutes           Int                     @default(15)
-  cancellationHours             Int                     @default(24)
-  depositRequired               Boolean                 @default(false)
-  agentTableOptimizationEnabled Boolean                 @default(false)
-  agentChatEnabled              Boolean                 @default(false)
-  maxPartySize                  Int                     @default(12)
-  bufferMinutes                 Int                     @default(15)
-  isActive                      Boolean                 @default(true)
-  isListedOnMarketplace         Boolean                 @default(false)
-  city                          String?
-  postalCode                    String?
-  latitude                      Float?
-  longitude                     Float?
-  googlePlaceId                 String?
-  businessHours                 Json?
-  menuUrl                       String?
-  galleryUrls                   String[]                @default([])
-  description                   String?
-  coverImageUrl                 String?
-  averageRating                 Float                   @default(0)
-  reviewCount                   Int                     @default(0)
-  depositAmountCents            Int                     @default(0)
-  marketplaceCommissionBps      Int                     @default(300)
-  establishmentTypes            String[]                @default([])
-  cuisineTypes                  String[]                @default([])
-  signatureDishes               String[]                @default([])
-  idealFor                      String[]                @default([])
-  venueFeatures                 String[]                @default([])
-  neighborhood                  String?
-  averageTicketRange            AverageTicketRange?
-  hasDailyMenu                  Boolean                 @default(false)
-  dailyMenuDescription          String?
-  awardBadges                   String[]                @default([])
-  michelinStars                 Int?
-  fiftyBestRank                 Int?
-  instagramUrl                  String?
-  tripAdvisorUrl                String?
-  theForkUrl                    String?
-  tiktokUrl                     String?
-  preferenceTags                String[]                @default([])
-  dressCode                     DressCode?
-  createdAt                     DateTime                @default(now())
-  updatedAt                     DateTime                @updatedAt
-  organization                  Organization            @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  memberships                   Membership[]
-  services                      Service[]
-  zones                         Zone[]
-  guests                        Guest[]
-  reservations                  Reservation[]
-  waitlistEntries               WaitlistEntry[]
-  availabilityBlocks            AvailabilityBlock[]
-  closureExceptions             ClosureException[]
-  notificationLogs              NotificationLog[]
-  favorites                     Favorite[]
-  reviews                       Review[]
-  guestSegments                 GuestSegment[]
-  campaigns                     Campaign[]
-  promoCodes                    PromoCode[]
-  posIntegrations               PosIntegration[]
-  integrationConnections        IntegrationConnection[]
-  agentConversations            AgentConversation[]
-  channelIdentities             ChannelIdentity[]
+  id                       String              @id @default(cuid())
+  organizationId           String
+  slug                     String              @unique
+  name                     String
+  address                  String?
+  phone                    String?
+  timezone                 String              @default("Europe/Madrid")
+  currency                 String              @default("EUR")
+  language                 String              @default("es")
+  primaryColor             String              @default("#1a1a2e")
+  logoUrl                  String?
+  capacityMode             String              @default("simple")
+  totalCapacity            Int                 @default(50)
+  slotIntervalMinutes      Int                 @default(15)
+  cancellationHours        Int                 @default(24)
+  depositRequired          Boolean             @default(false)
+  agentTableOptimizationEnabled Boolean        @default(false)
+  agentChatEnabled         Boolean             @default(false)
+  maxPartySize             Int                 @default(12)
+  bufferMinutes            Int                 @default(15)
+  isActive                 Boolean             @default(true)
+  isListedOnMarketplace    Boolean             @default(false)
+  city                     String?
+  postalCode               String?
+  latitude                 Float?
+  longitude                Float?
+  googlePlaceId            String?
+  businessHours            Json?
+  menuUrl                  String?
+  galleryUrls              String[]            @default([])
+  description              String?
+  coverImageUrl            String?
+  averageRating            Float               @default(0)
+  reviewCount              Int                 @default(0)
+  depositAmountCents       Int                 @default(0)
+  marketplaceCommissionBps Int                 @default(300)
+  establishmentTypes       String[]            @default([])
+  cuisineTypes             String[]            @default([])
+  signatureDishes          String[]            @default([])
+  idealFor                 String[]            @default([])
+  venueFeatures            String[]            @default([])
+  neighborhood             String?
+  averageTicketRange       AverageTicketRange?
+  hasDailyMenu             Boolean             @default(false)
+  dailyMenuDescription     String?
+  awardBadges              String[]            @default([])
+  michelinStars            Int?
+  fiftyBestRank            Int?
+  instagramUrl             String?
+  tripAdvisorUrl           String?
+  theForkUrl               String?
+  tiktokUrl                String?
+  preferenceTags           String[]            @default([])
+  dressCode                DressCode?
+  createdAt                DateTime            @default(now())
+  updatedAt                DateTime            @updatedAt
+  organization             Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  memberships              Membership[]
+  services                 Service[]
+  zones                    Zone[]
+  guests                   Guest[]
+  reservations             Reservation[]
+  waitlistEntries          WaitlistEntry[]
+  availabilityBlocks       AvailabilityBlock[]
+  closureExceptions        ClosureException[]
+  notificationLogs         NotificationLog[]
+  favorites                Favorite[]
+  reviews                  Review[]
+  guestSegments            GuestSegment[]
+  campaigns                Campaign[]
+  promoCodes               PromoCode[]
+  posIntegrations          PosIntegration[]
+  integrationConnections   IntegrationConnection[]
+  agentConversations       AgentConversation[]
+  channelIdentities        ChannelIdentity[]
 
   @@index([organizationId])
   @@index([isListedOnMarketplace, city])
@@ -256,14 +256,12 @@ model Membership {
 }
 
 model Service {
-  id                     String              @id @default(cuid())
-  venueId                String
-  name                   String
-  sortOrder              Int                 @default(0)
-  durationMinutes        Int                 @default(90)
-  maxCoversPerSlot       Int?
-  maxReservationsPerSlot Int?
-  isActive               Boolean             @default(true)
+  id                 String              @id @default(cuid())
+  venueId            String
+  name               String
+  sortOrder          Int                 @default(0)
+  durationMinutes    Int                 @default(90)
+  isActive           Boolean             @default(true)
   createdAt          DateTime            @default(now())
   updatedAt          DateTime            @updatedAt
   venue              Venue               @relation(fields: [venueId], references: [id], onDelete: Cascade)
@@ -288,11 +286,11 @@ model ServiceSchedule {
 }
 
 model ClosureException {
-  id      String   @id @default(cuid())
-  venueId String
-  date    DateTime @db.Date
-  reason  String?
-  venue   Venue    @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  id       String   @id @default(cuid())
+  venueId  String
+  date     DateTime @db.Date
+  reason   String?
+  venue    Venue    @relation(fields: [venueId], references: [id], onDelete: Cascade)
 
   @@unique([venueId, date])
 }
@@ -331,7 +329,7 @@ model Table {
 }
 
 model Guest {
-  id                 String              @id @default(cuid())
+  id                 String             @id @default(cuid())
   venueId            String
   email              String?
   phone              String?
@@ -339,18 +337,18 @@ model Guest {
   lastName           String?
   notes              String?
   allergies          String?
-  tags               String[]            @default([])
-  visitCount         Int                 @default(0)
-  noShowCount        Int                 @default(0)
+  tags               String[]           @default([])
+  visitCount         Int                @default(0)
+  noShowCount        Int                @default(0)
   lastVisitAt        DateTime?
-  lifetimeSpendCents Int                 @default(0)
-  marketingEmail     Boolean             @default(false)
-  marketingSms       Boolean             @default(false)
-  marketingWhatsapp  Boolean             @default(false)
+  lifetimeSpendCents Int                @default(0)
+  marketingEmail     Boolean            @default(false)
+  marketingSms       Boolean            @default(false)
+  marketingWhatsapp  Boolean            @default(false)
   preferredLanguage  String?
-  createdAt          DateTime            @default(now())
-  updatedAt          DateTime            @updatedAt
-  venue              Venue               @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+  venue              Venue              @relation(fields: [venueId], references: [id], onDelete: Cascade)
   reservations       Reservation[]
   waitlistEntries    WaitlistEntry[]
   guestNotes         GuestNote[]

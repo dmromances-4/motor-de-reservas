@@ -3,14 +3,14 @@ import { z } from "zod";
 import { buildAvailabilityInput } from "@/domain/availability/fetch-context";
 import { calculateSlots } from "@/domain/availability/engine";
 import { prisma } from "@/lib/prisma";
-import { auditToolCall } from "@/domain/agent/tools/shared";
+import { auditToolCall, partySizeSchema } from "@/domain/agent/tools/shared";
 import type { AgentToolContext, ToolExecutionResult } from "@/domain/agent/types";
 
 const WINDOW_MS = 30 * 60 * 1000;
 
 const suggestAlternativesSchema = z.object({
   preferredDateTime: z.string().datetime(),
-  partySize: z.number().int().min(1).max(50),
+  partySize: partySizeSchema,
   serviceId: z.string().optional(),
 });
 
