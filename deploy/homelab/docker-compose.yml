@@ -32,6 +32,10 @@ services:
     env_file: ../../.env
     environment:
       DATABASE_URL: postgresql://motor:${POSTGRES_PASSWORD}@motor-de-reservas-db:5432/motor_reservas
+      UPLOADS_DIR: /app/uploads
+    # Imágenes subidas desde el panel (correos). Debe pertenecer a uid 1001 (nextjs).
+    volumes:
+      - ${DATA_DIR:-/srv/data/motor-de-reservas}/uploads:/app/uploads
     extra_hosts:
       - "host.docker.internal:host-gateway"
     # Solo loopback (Caddy https :13300) + docker0 (chequeos del panel miserver). 2026-11-09
