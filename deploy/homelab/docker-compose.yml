@@ -34,8 +34,10 @@ services:
       DATABASE_URL: postgresql://motor:${POSTGRES_PASSWORD}@motor-de-reservas-db:5432/motor_reservas
     extra_hosts:
       - "host.docker.internal:host-gateway"
+    # Solo loopback (Caddy https :13300) + docker0 (chequeos del panel miserver). 2026-11-09
     ports:
-      - "3300:3000"
+      - "127.0.0.1:3300:3000"
+      - "172.17.0.1:3300:3000"
     depends_on:
       motor-de-reservas-db:
         condition: service_healthy

@@ -166,7 +166,7 @@ En **producción (Vercel)**, los crons de `vercel.json` invocan `/api/cron/remin
 ### Hub de integraciones
 
 - UI: `/dashboard/integrations` — catálogo por categorías (redes, canales, TPV, marketplace, marketing, analítica)
-- Catálogo estático: `src/domain/integrations/catalog.ts` (RESTOO + Bookline)
+- Catálogo estático: `src/domain/integrations/catalog.ts` (RESTOO + personal)
 - Estados: `status-service.ts` — Conectada / Activa / Disponible / Próximamente según perfil venue, POS y env
 - Métricas: `channel-stats-service.ts` — reservas y comensales por `Reservation.source` (mes actual, anterior, año)
 - Modal de configuración para Square y Holded; resto informativo hasta integración real

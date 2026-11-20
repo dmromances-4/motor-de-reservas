@@ -197,7 +197,7 @@ export const INTEGRATION_CATALOG: IntegrationDefinition[] = [
     color: "#F59E0B",
   },
 
-  // Canales externos (Bookline)
+  // Canales externos (personal)
   {
     slug: "instagram-channel",
     name: "Instagram",
@@ -378,8 +378,8 @@ export const INTEGRATION_CATALOG: IntegrationDefinition[] = [
 
   // Asistentes telefónicos
   {
-    slug: "bookline",
-    name: "Bookline",
+    slug: "personal",
+    name: "personal",
     category: "phone_assistants",
     description: "Centralita virtual para automatizar reservas.",
     color: "#F59E0B",
