@@ -22,6 +22,7 @@ export function SegmentForm({ venueId }: { venueId: string }) {
       minVisits: Number(form.get("minVisits")) || undefined,
       hasEmail: form.get("hasEmail") === "on",
       hasPhone: form.get("hasPhone") === "on",
+      consentOnly: form.get("consentOnly") === "on",
     });
     setMessage("Segmento creado");
     e.currentTarget.reset();
@@ -50,6 +51,10 @@ export function SegmentForm({ venueId }: { venueId: string }) {
         <label className="flex items-center gap-2">
           <input type="checkbox" name="hasPhone" />
           Con teléfono
+        </label>
+        <label className="flex items-center gap-2">
+          <input type="checkbox" name="consentOnly" defaultChecked />
+          Solo con consentimiento de comunicaciones
         </label>
       </div>
       <Button type="submit" className="sm:col-span-2">

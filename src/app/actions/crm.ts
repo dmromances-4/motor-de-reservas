@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireVenueAccess } from "@/lib/auth";
 import type { SegmentFilters } from "@/domain/crm/segment-service";
+import { consentChangeData } from "@/domain/crm/consent";
+import { setGuestTags } from "@/domain/crm/tag-service";
 
 export async function updateGuest(
   venueId: string,
@@ -11,17 +13,21 @@ export async function updateGuest(
   data: {
     notes?: string;
     allergies?: string;
-    tags?: string[];
+    tagIds?: string[];
     marketingEmail?: boolean;
     marketingSms?: boolean;
     marketingWhatsapp?: boolean;
   },
 ) {
   await requireVenueAccess(venueId);
+  const current = await prisma.guest.findFirst({ where: { id: guestId, venueId } });
+  if (!current) throw new Error("GUEST_NOT_FOUND");
+  const { tagIds, notes, allergies, ...consent } = data;
   await prisma.guest.update({
     where: { id: guestId, venueId },
-    data,
+    data: { notes, allergies, ...consentChangeData(current, consent, "MANUAL") },
   });
+  if (tagIds) await setGuestTags(venueId, guestId, tagIds);
   revalidatePath(`/dashboard/guests/${guestId}`);
 }
 
@@ -32,6 +38,8 @@ export async function addGuestNote(
   authorId?: string,
 ) {
   await requireVenueAccess(venueId);
+  const guest = await prisma.guest.findFirst({ where: { id: guestId, venueId } });
+  if (!guest) throw new Error("GUEST_NOT_FOUND");
   await prisma.guestNote.create({
     data: { guestId, body, authorId },
   });
