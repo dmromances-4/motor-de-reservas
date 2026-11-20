@@ -21,9 +21,17 @@ export async function middleware(request: NextRequest) {
     );
   }
 
+  // Detrás de un proxy/túnel (Cloudflare, Caddy) la app recibe HTTP aunque el
+  // navegador use HTTPS: Auth.js emite la cookie "__Secure-authjs.session-token"
+  // y getToken debe buscar ese nombre, no el de HTTP.
+  const secureCookie =
+    request.headers.get("x-forwarded-proto") === "https" ||
+    request.nextUrl.protocol === "https:" ||
+    (process.env.AUTH_URL ?? "").startsWith("https://");
   const token = await getToken({
     req: request,
     secret: process.env.AUTH_SECRET,
+    secureCookie,
   });
 
   if (pathname.startsWith("/account")) {
