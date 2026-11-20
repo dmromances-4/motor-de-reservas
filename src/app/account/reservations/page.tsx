@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { isVisitFinished } from "@/domain/reservations/status";
 import { Badge } from "@/components/ui/badge";
 import { ReviewForm } from "@/components/marketplace/review-form";
 import { formatDate, formatTime } from "@/lib/utils";
@@ -70,7 +71,7 @@ export default async function AccountReservationsPage({
                   {STATUS_LABELS[r.status]}
                 </Badge>
               </div>
-              {r.status === "COMPLETED" &&
+              {isVisitFinished(r.status) &&
                 r.source === "MARKETPLACE" &&
                 !r.review && (
                   <div className="mt-4">

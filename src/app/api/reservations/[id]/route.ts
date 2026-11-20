@@ -15,6 +15,7 @@ export async function GET(_request: NextRequest, { params }: Params) {
       service: true,
       statusHistory: { orderBy: { createdAt: "desc" } },
       tables: { include: { table: true } },
+      servedBy: { select: { id: true, name: true } },
     },
   });
 
@@ -54,7 +55,14 @@ export async function PATCH(request: NextRequest, { params }: Params) {
     return NextResponse.json({ reservation: updated });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Error";
-    const status = message === "SLOT_UNAVAILABLE" ? 409 : message === "NOT_FOUND" ? 404 : 403;
+    const status =
+      message === "SLOT_UNAVAILABLE" || message === "INVALID_TRANSITION"
+        ? 409
+        : message === "INVALID_STAFF"
+          ? 400
+          : message === "NOT_FOUND"
+            ? 404
+            : 403;
     return NextResponse.json({ error: message }, { status });
   }
 }

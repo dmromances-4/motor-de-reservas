@@ -16,6 +16,9 @@ ALTER TYPE "ReservationStatus" ADD VALUE 'LATE';
 ALTER TYPE "ReservationStatus" ADD VALUE 'RELEASED';
 
 -- AlterTable
+ALTER TABLE "Venue" ADD COLUMN     "groupRequestMinPartySize" INTEGER;
+
+-- AlterTable
 ALTER TABLE "Reservation" ADD COLUMN     "servedById" TEXT;
 
 -- CreateIndex

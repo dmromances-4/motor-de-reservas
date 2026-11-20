@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { isVisitFinished } from "@/domain/reservations/status";
 import { awardReviewPoints } from "@/domain/marketplace/loyalty-service";
 
 export async function submitReview(
@@ -17,7 +18,7 @@ export async function submitReview(
   });
 
   if (!reservation) throw new Error("NOT_FOUND");
-  if (reservation.status !== "COMPLETED") throw new Error("NOT_COMPLETED");
+  if (!isVisitFinished(reservation.status)) throw new Error("NOT_COMPLETED");
   if (reservation.source !== "MARKETPLACE") throw new Error("NOT_MARKETPLACE");
   if (reservation.dinerUserId !== userId) throw new Error("FORBIDDEN");
   if (reservation.review) throw new Error("ALREADY_REVIEWED");

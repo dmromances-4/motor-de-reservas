@@ -232,6 +232,49 @@ describe("AvailabilityEngine", () => {
     expect(slot?.tableIds).toEqual(["t2"]);
   });
 
+  it("una mesa liberada (RELEASED) vuelve a estar disponible", () => {
+    const slotTime = parseTimeOnDate("2026-06-10", "20:00", "Europe/Madrid");
+    const withStatus = (status: string): AvailabilityInput => ({
+      ...baseInput(),
+      venue: { ...baseInput().venue, capacityMode: "tables" },
+      tables: [{ id: "t1", minCapacity: 2, maxCapacity: 4, status: "FREE" }],
+      existingReservations: [
+        {
+          dateTime: slotTime,
+          partySize: 2,
+          durationMinutes: 90,
+          status,
+          tableIds: ["t1"],
+        },
+      ],
+    });
+    const iso = slotTime.toISOString();
+    expect(validateSlotAvailable(withStatus("SEATED"), iso)).toBe(false);
+    expect(validateSlotAvailable(withStatus("ARRIVED"), iso)).toBe(false);
+    expect(validateSlotAvailable(withStatus("LATE"), iso)).toBe(false);
+    expect(validateSlotAvailable(withStatus("GROUP_REQUESTED"), iso)).toBe(false);
+    expect(validateSlotAvailable(withStatus("RELEASED"), iso)).toBe(true);
+  });
+
+  it("modo simple: liberadas no cuentan, llegadas y tardes sí", () => {
+    const start = parseTimeOnDate("2026-06-10", "20:00", "Europe/Madrid");
+    const end = parseTimeOnDate("2026-06-10", "21:45", "Europe/Madrid");
+    const r = (status: string, partySize: number) => ({
+      dateTime: start,
+      partySize,
+      durationMinutes: 90,
+      status,
+    });
+    expect(
+      getOccupancyAtSlot(
+        start,
+        end,
+        [r("RELEASED", 4), r("ARRIVED", 2), r("LATE", 3), r("NO_SHOW", 5)],
+        15,
+      ),
+    ).toBe(5);
+  });
+
   it("rangesOverlap detects overlapping intervals", () => {
     const a = {
       start: new Date("2026-06-10T20:00:00Z"),

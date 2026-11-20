@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { VISIT_FINISHED_STATUSES } from "@/domain/reservations/status";
 import { getTierForUser } from "@/domain/marketplace/loyalty-service";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { LoyaltyRedeemForm } from "@/components/account/loyalty-redeem-form";
@@ -16,7 +17,7 @@ export default async function AccountLoyaltyPage() {
         where: {
           dinerUserId: session.user.id,
           source: "MARKETPLACE",
-          status: "COMPLETED",
+          status: { in: [...VISIT_FINISHED_STATUSES] },
           loyaltyPointsAwarded: true,
         },
       }),

@@ -1,4 +1,8 @@
 import { prisma } from "@/lib/prisma";
+import {
+  VISIT_FINISHED_STATUSES,
+  isVisitFinished,
+} from "@/domain/reservations/status";
 import { platformDiscountBps, tierForPoints } from "./loyalty-tiers";
 
 const POINTS_PER_COMPLETED_MARKETPLACE = 100;
@@ -62,7 +66,7 @@ export async function awardLoyaltyPoints(reservationId: string) {
 
   if (
     !reservation ||
-    reservation.status !== "COMPLETED" ||
+    !isVisitFinished(reservation.status) ||
     reservation.source !== "MARKETPLACE" ||
     !reservation.dinerUserId ||
     reservation.loyaltyPointsAwarded
@@ -74,7 +78,7 @@ export async function awardLoyaltyPoints(reservationId: string) {
     where: {
       dinerUserId: reservation.dinerUserId,
       source: "MARKETPLACE",
-      status: "COMPLETED",
+      status: { in: [...VISIT_FINISHED_STATUSES] },
       loyaltyPointsAwarded: true,
     },
   });

@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { isVisitFinished } from "@/domain/reservations/status";
 import { createSquareAdapter } from "./square-adapter";
 import { createHoldedAdapter } from "./holded-adapter";
 import type { PosAdapter, PosCredentials } from "./adapter";
@@ -48,7 +49,7 @@ export async function pushIfCompleted(reservationId: string) {
       venue: true,
     },
   });
-  if (!reservation || reservation.status !== "COMPLETED") return;
+  if (!reservation || !isVisitFinished(reservation.status)) return;
 
   const integrations = await prisma.posIntegration.findMany({
     where: { venueId: reservation.venueId, status: "CONNECTED" },

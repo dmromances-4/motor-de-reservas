@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import type { PrismaClient } from "@/generated/prisma/client";
+import { ACTIVE_RESERVATION_STATUSES } from "@/domain/reservations/status";
 import { getDayBounds } from "./engine";
 import type { AvailabilityInput } from "./types";
 
@@ -47,7 +48,7 @@ export async function buildAvailabilityInput(
       venueId: params.venueId,
       serviceId: service.id,
       dateTime: { gte: start, lt: end },
-      status: { in: ["PENDING", "CONFIRMED", "SEATED"] },
+      status: { in: [...ACTIVE_RESERVATION_STATUSES] },
       ...(params.excludeReservationId
         ? { id: { not: params.excludeReservationId } }
         : {}),

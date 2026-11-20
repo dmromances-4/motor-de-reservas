@@ -99,6 +99,22 @@ export function isTerminalStatus(status: string): boolean {
   return allowedTransitions(status).length === 0;
 }
 
+/**
+ * Estado inicial de una reserva nueva. Si el local fija un umbral de grupo y
+ * la reserva lo alcanza, entra como GROUP_REQUESTED (pendiente de aprobar);
+ * sigue reteniendo capacidad para no sobrevender mientras se decide.
+ */
+export function initialReservationStatus(params: {
+  partySize: number;
+  groupRequestMinPartySize?: number | null;
+}): "CONFIRMED" | "GROUP_REQUESTED" {
+  const threshold = params.groupRequestMinPartySize;
+  if (threshold && threshold > 0 && params.partySize >= threshold) {
+    return "GROUP_REQUESTED";
+  }
+  return "CONFIRMED";
+}
+
 /** Minutos de cortesía antes de considerar una reserva "tarde". */
 export const DEFAULT_LATE_GRACE_MINUTES = 15;
 

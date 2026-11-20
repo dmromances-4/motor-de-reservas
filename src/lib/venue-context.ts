@@ -23,10 +23,14 @@ export async function getActiveVenueId(): Promise<string | null> {
 export function statusBadgeVariant(status: string) {
   switch (status) {
     case "CONFIRMED":
+    case "RELEASED":
       return "success" as const;
     case "PENDING":
+    case "GROUP_REQUESTED":
+    case "LATE":
       return "warning" as const;
     case "SEATED":
+    case "ARRIVED":
       return "default" as const;
     case "CANCELLED":
     case "NO_SHOW":
@@ -36,11 +40,4 @@ export function statusBadgeVariant(status: string) {
   }
 }
 
-export const STATUS_LABELS: Record<string, string> = {
-  PENDING: "Pendiente",
-  CONFIRMED: "Confirmada",
-  SEATED: "Sentados",
-  COMPLETED: "Completada",
-  CANCELLED: "Cancelada",
-  NO_SHOW: "No show",
-};
+export { STATUS_LABELS } from "@/domain/reservations/status";

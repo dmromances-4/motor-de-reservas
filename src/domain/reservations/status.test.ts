@@ -8,6 +8,7 @@ import {
   allowedTransitions,
   canTransition,
   effectiveStatus,
+  initialReservationStatus,
   isActiveStatus,
   isTerminalStatus,
   isVisitFinished,
@@ -133,5 +134,23 @@ describe("leyenda", () => {
       expect(STATUS_COLORS[s].dot).toMatch(/^bg-/);
     }
     expect(LEGEND_STATUSES.length).toBeGreaterThan(5);
+  });
+});
+
+describe("initialReservationStatus", () => {
+  it("confirma directamente si no hay umbral de grupo", () => {
+    expect(initialReservationStatus({ partySize: 20 })).toBe("CONFIRMED");
+    expect(
+      initialReservationStatus({ partySize: 20, groupRequestMinPartySize: null }),
+    ).toBe("CONFIRMED");
+  });
+
+  it("deja como grupo solicitado a partir del umbral", () => {
+    expect(
+      initialReservationStatus({ partySize: 7, groupRequestMinPartySize: 8 }),
+    ).toBe("CONFIRMED");
+    expect(
+      initialReservationStatus({ partySize: 8, groupRequestMinPartySize: 8 }),
+    ).toBe("GROUP_REQUESTED");
   });
 });
