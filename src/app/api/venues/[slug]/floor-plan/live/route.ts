@@ -6,6 +6,30 @@ import {
   tableDisplayStatus,
 } from "@/domain/floor-plan/floor-plan-service";
 import { formatTime } from "@/lib/utils";
+import {
+  effectiveStatus,
+  isActiveStatus,
+} from "@/domain/reservations/status";
+
+type LinkedReservation = {
+  status: string;
+  dateTime: Date;
+};
+
+/** Reserva que manda en la mesa: la que está en el local, si no la próxima
+ *  activa; las liberadas/completadas ya no ocupan la mesa. */
+function pickCurrent<T extends { reservation: LinkedReservation }>(
+  links: T[],
+): T["reservation"] | undefined {
+  const active = links
+    .map((l) => l.reservation)
+    .filter((r) => isActiveStatus(r.status))
+    .sort((a, b) => a.dateTime.getTime() - b.dateTime.getTime());
+  return (
+    active.find((r) => r.status === "SEATED" || r.status === "ARRIVED") ??
+    active[0]
+  );
+}
 
 async function resolveVenue(slugOrId: string) {
   return prisma.venue.findFirst({
@@ -50,7 +74,7 @@ export async function GET(
       layoutHeight: zone.layoutHeight,
       backgroundUrl: zone.backgroundUrl,
       tables: zone.tables.map((table) => {
-        const active = table.reservations[0]?.reservation;
+        const active = pickCurrent(table.reservations);
         return {
           id: table.id,
           name: table.name,
@@ -65,7 +89,7 @@ export async function GET(
                 guestName: `${active.guest.firstName} ${active.guest.lastName ?? ""}`.trim(),
                 partySize: active.partySize,
                 time: formatTime(active.dateTime, tz),
-                status: active.status,
+                status: effectiveStatus(active, now),
               }
             : undefined,
         };
