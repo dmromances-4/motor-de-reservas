@@ -20,6 +20,7 @@ import {
   initialReservationStatus,
   isVisitFinished,
 } from "@/domain/reservations/status";
+import { queueReservationPush } from "@/domain/push/service";
 import type {
   PaymentStatus,
   ReservationSource,
@@ -46,6 +47,11 @@ type CreateReservationData = {
   commissionAmountCents?: number;
   promoCode?: string;
   tableIds?: string[];
+  /**
+   * Usuario del equipo que crea la reserva desde el dashboard (teléfono,
+   * walk-in). Si se indica, no se envía push de "nueva reserva".
+   */
+  createdByStaffUserId?: string;
 };
 
 export async function getAvailabilityBySlug(params: {
@@ -91,7 +97,7 @@ export async function createReservation(data: CreateReservationData) {
   });
   if (!service) throw new Error("SERVICE_NOT_FOUND");
 
-  return prisma.$transaction(async (tx) => {
+  const created = await prisma.$transaction(async (tx) => {
     const input = await buildAvailabilityInput(
       {
         venueId: venue.id,
@@ -304,6 +310,18 @@ export async function createReservation(data: CreateReservationData) {
 
     return reservation;
   });
+
+  // Push al equipo (no bloqueante: un fallo de push nunca rompe la reserva).
+  if (!data.createdByStaffUserId) {
+    queueReservationPush(
+      created.status === "PENDING" || created.status === "GROUP_REQUESTED"
+        ? "PENDING_REQUEST"
+        : "NEW_RESERVATION",
+      created,
+    );
+  }
+
+  return created;
 }
 
 export async function updateReservation(
@@ -371,6 +389,26 @@ export async function updateReservation(
     },
     include: { guest: true, service: true, venue: true },
   });
+
+  // Push al equipo (no bloqueante). Sin `changedBy` el cambio viene del
+  // cliente (agente IA / canales); con `changedBy` es un miembro del equipo,
+  // al que no se le notifica su propio cambio.
+  const changedByGuest = !changedBy;
+  if (statusChange === "CANCELLED" && changedByGuest) {
+    queueReservationPush("CANCELLATION", updated);
+  } else if (statusChange === "PENDING" || statusChange === "GROUP_REQUESTED") {
+    queueReservationPush("PENDING_REQUEST", updated, {
+      excludeEmail: changedBy,
+    });
+  } else if (
+    !statusChange &&
+    ((data.dateTime !== undefined &&
+      new Date(data.dateTime).getTime() !== existing.dateTime.getTime()) ||
+      (data.partySize !== undefined && data.partySize !== existing.partySize) ||
+      (data.notes !== undefined && data.notes !== existing.notes))
+  ) {
+    queueReservationPush("MODIFICATION", updated, { excludeEmail: changedBy });
+  }
 
   if (!statusChange) return updated;
 

@@ -144,6 +144,8 @@ model User {
   referralsMade       Referral[]           @relation("Referrer")
   referralReceived    Referral?            @relation("Referred")
   servedReservations  Reservation[]        @relation("ServedReservations")
+  pushSubscriptions   PushSubscription[]
+  pushPreferences     PushPreference[]
 }
 
 model Organization {
@@ -232,6 +234,8 @@ model Venue {
   integrationConnections   IntegrationConnection[]
   agentConversations       AgentConversation[]
   channelIdentities        ChannelIdentity[]
+  pushSubscriptions        PushSubscription[]
+  pushPreferences          PushPreference[]
 
   @@index([organizationId])
   @@index([isListedOnMarketplace, city])
@@ -784,4 +788,45 @@ model ChannelIdentity {
 
   @@unique([venueId, channel, externalId])
   @@index([guestId])
+}
+
+/// Suscripción Web Push (VAPID) de un dispositivo del equipo para un local.
+/// Un mismo dispositivo (endpoint) puede suscribirse a varios locales.
+model PushSubscription {
+  id            String    @id @default(cuid())
+  userId        String
+  venueId       String
+  endpoint      String
+  p256dh        String
+  auth          String
+  userAgent     String?
+  failureCount  Int       @default(0)
+  lastSuccessAt DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  venue         Venue     @relation(fields: [venueId], references: [id], onDelete: Cascade)
+
+  @@unique([endpoint, venueId])
+  @@index([venueId])
+  @@index([userId])
+}
+
+/// Qué eventos quiere recibir por push cada usuario en cada local.
+/// Si no existe fila, se aplican los valores por defecto (todo activado).
+model PushPreference {
+  id             String   @id @default(cuid())
+  userId         String
+  venueId        String
+  newReservation Boolean  @default(true)
+  cancellation   Boolean  @default(true)
+  pendingRequest Boolean  @default(true)
+  modification   Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  venue          Venue    @relation(fields: [venueId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, venueId])
+  @@index([venueId])
 }

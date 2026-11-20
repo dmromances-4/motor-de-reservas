@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { DM_Sans, Inter } from "next/font/google";
 import { AuthSessionProvider } from "@/components/providers/session-provider";
 import "./globals.css";
@@ -18,6 +18,20 @@ const dmSans = DM_Sans({
 export const metadata: Metadata = {
   title: "Motor de Reservas",
   description: "Plataforma de reservas para restaurantes",
+  // PWA instalable (necesario para Web Push en iOS 16.4+).
+  appleWebApp: {
+    capable: true,
+    title: "Reservas",
+    statusBarStyle: "default",
+  },
+  icons: {
+    icon: [{ url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" }],
+    apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180" }],
+  },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#1a1a2e",
 };
 
 export default function RootLayout({

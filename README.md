@@ -186,6 +186,16 @@ Código promo demo: `DEMO10` en el widget de reserva.
 | `npm run db:push` | Sincronizar schema |
 | `npm run db:geocode` | Backfill lat/lng de venues (requiere `GOOGLE_MAPS_API_KEY`) |
 
+## Notificaciones push del equipo
+
+Web Push estándar (VAPID) para avisar al móvil/PC del encargado de nuevas reservas, cancelaciones del cliente, solicitudes pendientes de validar y modificaciones.
+
+1. `npm run push:vapid -- mailto:tu@email` y copia `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` y `VAPID_SUBJECT` al `.env` (se leen en tiempo de ejecución; sin ellas el push queda desactivado sin errores).
+2. En el dashboard, botón **Notificaciones push** de la cabecera → *Activar en este dispositivo*. Desde el mismo menú se eligen los eventos y se envía una prueba.
+3. iPhone/iPad (iOS 16.4+): primero *Compartir → Añadir a pantalla de inicio* y abrir la app desde el icono; Android y escritorio funcionan desde el navegador.
+
+Código: `src/domain/push/` (envío, preferencias, limpieza de suscripciones 404/410), `public/sw.js` (service worker) y `src/app/manifest.ts`. Los iconos de la PWA se regeneran con `npm run pwa:icons`.
+
 ## Documentación
 
 | Documento | Contenido |
