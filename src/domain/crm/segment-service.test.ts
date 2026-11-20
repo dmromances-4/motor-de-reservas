@@ -9,9 +9,33 @@ describe("buildSegmentWhere", () => {
     });
     expect(where).toEqual({
       venueId: "venue-1",
-      tags: { hasEvery: ["vip"] },
+      AND: [
+        {
+          tagAssignments: {
+            some: { tag: { name: { equals: "vip", mode: "insensitive" } } },
+          },
+        },
+      ],
       visitCount: { gte: 2 },
     });
+  });
+
+  it("requires every tag (one AND clause per tag)", () => {
+    const where = buildSegmentWhere("venue-1", { tags: ["vip", "empresa"] });
+    expect(where.AND).toHaveLength(2);
+  });
+
+  it("filters guests with marketing consent", () => {
+    const where = buildSegmentWhere("venue-1", { consentOnly: true });
+    expect(where.AND).toEqual([
+      {
+        OR: [
+          { marketingEmail: true },
+          { marketingSms: true },
+          { marketingWhatsapp: true },
+        ],
+      },
+    ]);
   });
 
   it("filters guests with email", () => {
