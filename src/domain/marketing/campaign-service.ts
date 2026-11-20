@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { resolveSegmentGuests } from "@/domain/crm/segment-service";
+import { canReceiveCampaign, consentWhere } from "@/domain/crm/consent";
 import { renderCampaignTemplate } from "./template";
 import { sendCampaignEmail } from "./channels/email-channel";
 import { sendCampaignSms } from "./channels/sms-channel";
@@ -21,7 +22,8 @@ export async function sendCampaign(campaignId: string) {
   const guests = campaign.segmentId
     ? await resolveSegmentGuests(campaign.segmentId)
     : await prisma.guest.findMany({
-        where: { venueId: campaign.venueId },
+        // Sin segmento: solo clientes con algún consentimiento de comunicaciones.
+        where: { venueId: campaign.venueId, ...consentWhere },
       });
 
   let sent = 0;
@@ -36,10 +38,8 @@ export async function sendCampaign(campaignId: string) {
     const body = renderCampaignTemplate(campaign.bodyTemplate, vars);
 
     for (const channel of campaign.channels) {
-      if (channel === "EMAIL" && (!guest.email || !guest.marketingEmail)) continue;
-      if (channel === "SMS" && (!guest.phone || !guest.marketingSms)) continue;
-      if (channel === "WHATSAPP" && (!guest.phone || !guest.marketingWhatsapp))
-        continue;
+      // Consentimiento por canal obligatorio (RGPD/LSSI).
+      if (!canReceiveCampaign(guest, channel)) continue;
 
       const recipient =
         channel === "EMAIL" ? guest.email! : guest.phone!;
