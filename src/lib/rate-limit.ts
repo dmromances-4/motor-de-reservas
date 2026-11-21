@@ -30,3 +30,17 @@ export function agentRateLimit(
 ) {
   return rateLimit(`agent:${venueId}:${channel}`, limit, windowMs);
 }
+
+/**
+ * Igual que `rateLimit` pero devuelve también el límite y el instante de
+ * reinicio de la ventana, para las cabeceras X-RateLimit-* de la API pública.
+ */
+export function rateLimitWithInfo(
+  key: string,
+  limit: number,
+  windowMs = 60_000,
+): { success: boolean; limit: number; remaining: number; resetAt: number } {
+  const result = rateLimit(key, limit, windowMs);
+  const resetAt = hits.get(key)?.resetAt ?? Date.now() + windowMs;
+  return { ...result, limit, resetAt };
+}

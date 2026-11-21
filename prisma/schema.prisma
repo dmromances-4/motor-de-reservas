@@ -49,6 +49,7 @@ enum ReservationSource {
   OPENTABLE
   THEFORK
   INSTAGRAM
+  API
 }
 
 enum TableStatus {
@@ -253,6 +254,11 @@ model Venue {
   pushPreferences          PushPreference[]
   emailTemplates           VenueEmailTemplate[]
   communicationSettings    VenueCommunicationSettings?
+  // API pública e integraciones (v2-api)
+  apiKeys                  ApiKey[]
+  webhookEndpoints         WebhookEndpoint[]
+  webhookEvents            WebhookEvent[]
+  posTickets               PosTicket[]
 
   @@index([organizationId])
   @@index([isListedOnMarketplace, city])
@@ -678,6 +684,11 @@ model PosIntegration {
   credentials        Json
   externalLocationId String?
   lastSyncAt         DateTime?
+  /// Último error real del proveedor (prueba de conexión o sincronización).
+  lastError          String?
+  lastErrorAt        DateTime?
+  /// Clave de firma de webhooks del proveedor (p. ej. Square signature key).
+  webhookSignatureKey String?
   createdAt          DateTime             @default(now())
   updatedAt          DateTime             @updatedAt
   venue              Venue                @relation(fields: [venueId], references: [id], onDelete: Cascade)
@@ -911,4 +922,138 @@ model VenueCommunicationSettings {
   createdAt                DateTime @default(now())
   updatedAt                DateTime @updatedAt
   venue                    Venue    @relation(fields: [venueId], references: [id], onDelete: Cascade)
+}
+
+// ─── API pública v1, webhooks salientes y tickets de TPV (v2-api) ───────────
+
+enum ApiKeyMode {
+  TEST
+  LIVE
+}
+
+/// Clave de API por local. Solo se guarda el hash SHA-256 del secreto; `prefix`
+/// (p. ej. "mr_live_3f9a1c2b") identifica la clave en el panel y en los logs.
+model ApiKey {
+  id                 String     @id @default(cuid())
+  venueId            String
+  name               String
+  mode               ApiKeyMode @default(LIVE)
+  prefix             String
+  keyHash            String     @unique
+  scopes             String[]
+  rateLimitPerMinute Int        @default(120)
+  lastUsedAt         DateTime?
+  expiresAt          DateTime?
+  revokedAt          DateTime?
+  createdById        String?
+  /// Clave a la que sustituye (rotación).
+  rotatedFromId      String?
+  createdAt          DateTime   @default(now())
+  updatedAt          DateTime   @updatedAt
+  venue              Venue      @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  idempotencyKeys    ApiIdempotencyKey[]
+
+  @@index([venueId])
+}
+
+/// Respuestas guardadas por Idempotency-Key (24 h) para que un POST
+/// reintentado no cree dos reservas.
+model ApiIdempotencyKey {
+  id           String    @id @default(cuid())
+  apiKeyId     String
+  key          String
+  method       String
+  path         String
+  requestHash  String
+  statusCode   Int?
+  responseBody Json?
+  createdAt    DateTime  @default(now())
+  expiresAt    DateTime
+  apiKey       ApiKey    @relation(fields: [apiKeyId], references: [id], onDelete: Cascade)
+
+  @@unique([apiKeyId, key])
+  @@index([expiresAt])
+}
+
+model WebhookEndpoint {
+  id                  String            @id @default(cuid())
+  venueId             String
+  url                 String
+  description         String?
+  events              String[]
+  /// Secreto HMAC (whsec_…). Se necesita en claro para firmar.
+  secret              String
+  isActive            Boolean           @default(true)
+  consecutiveFailures Int               @default(0)
+  disabledAt          DateTime?
+  lastDeliveryAt      DateTime?
+  lastSuccessAt       DateTime?
+  createdAt           DateTime          @default(now())
+  updatedAt           DateTime          @updatedAt
+  venue               Venue             @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  deliveries          WebhookDelivery[]
+
+  @@index([venueId])
+}
+
+/// Evento de dominio encolado (outbox). Su id viaja como X-Webhook-Id.
+model WebhookEvent {
+  id         String            @id @default(cuid())
+  venueId    String
+  type       String
+  payload    Json
+  createdAt  DateTime          @default(now())
+  venue      Venue             @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  deliveries WebhookDelivery[]
+
+  @@index([venueId, createdAt])
+}
+
+enum WebhookDeliveryStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+}
+
+model WebhookDelivery {
+  id             String                @id @default(cuid())
+  endpointId     String
+  eventId        String
+  eventType      String
+  status         WebhookDeliveryStatus @default(PENDING)
+  attempts       Int                   @default(0)
+  nextAttemptAt  DateTime              @default(now())
+  lockedUntil    DateTime?
+  lastAttemptAt  DateTime?
+  responseStatus Int?
+  responseBody   String?
+  error          String?
+  durationMs     Int?
+  createdAt      DateTime              @default(now())
+  updatedAt      DateTime              @updatedAt
+  endpoint       WebhookEndpoint       @relation(fields: [endpointId], references: [id], onDelete: Cascade)
+  event          WebhookEvent          @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@index([status, nextAttemptAt])
+  @@index([endpointId, createdAt])
+}
+
+/// Ticket/cuenta cerrada en el TPV asociada a una reserva: alimenta el gasto
+/// real del cliente en el CRM (lifetimeSpendCents).
+model PosTicket {
+  id            String   @id @default(cuid())
+  venueId       String
+  reservationId String?
+  guestId       String?
+  provider      String
+  externalId    String
+  totalCents    Int
+  currency      String   @default("EUR")
+  closedAt      DateTime
+  createdAt     DateTime @default(now())
+  venue         Venue    @relation(fields: [venueId], references: [id], onDelete: Cascade)
+
+  @@unique([venueId, provider, externalId])
+  @@index([reservationId])
+  @@index([guestId])
 }
