@@ -1,4 +1,5 @@
 import { escapeHtml } from "@/domain/communications/render";
+import { ROLE_LABELS, type TeamRole } from "@/domain/venue/permissions";
 
 /**
  * Emails de cuenta (recuperar contraseña, invitación de equipo). Mismo
@@ -67,16 +68,10 @@ export function renderPasswordResetEmail(params: {
   return { subject, html, text };
 }
 
-export const ROLE_LABELS: Record<"OWNER" | "MANAGER" | "HOST", string> = {
-  OWNER: "Propietario",
-  MANAGER: "Encargado",
-  HOST: "Recepción (host)",
-};
-
 export function renderInvitationEmail(params: {
   venueName: string;
   inviterName: string | null;
-  role: "OWNER" | "MANAGER" | "HOST";
+  role: TeamRole;
   url: string;
   expiresInDays: number;
 }): AuthEmail {

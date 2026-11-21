@@ -65,7 +65,7 @@ export async function linkGoogleAction(returnPath: string) {
   if (!session?.user) redirect("/login");
   if (!isGoogleAuthEnabled()) return;
   const zone: OAuthZone = session.user.accountType === "DINER" ? "diner" : "staff";
-  const back = safeCallbackPath(returnPath, zone === "diner" ? "/account" : "/dashboard/profile");
+  const back = safeCallbackPath(returnPath, zone === "diner" ? "/account" : "/dashboard/account");
   await setIntentCookie(
     createOAuthIntent({ zone, callbackUrl: back, linkUserId: session.user.id }),
   );
@@ -149,7 +149,7 @@ export async function changePasswordAction(
   if (!result.ok) return { ok: false, message: result.message };
   // Mantiene esta sesión; las demás (otros dispositivos) quedan cerradas.
   await unstable_update({ reauth: true } as never);
-  revalidatePath("/dashboard/profile");
+  revalidatePath("/dashboard/account");
   revalidatePath("/account");
   return { ok: true, message: "Contraseña actualizada. Se han cerrado tus otras sesiones." };
 }
@@ -163,7 +163,7 @@ export async function unlinkGoogleAction(
   if (!session?.user) return { ok: false, message: "Tu sesión ha caducado. Vuelve a entrar." };
   const result = await unlinkGoogle(session.user.id);
   if (!result.ok) return { ok: false, message: result.message };
-  revalidatePath("/dashboard/profile");
+  revalidatePath("/dashboard/account");
   revalidatePath("/account");
   return { ok: true, message: "Google desvinculado. Entra con tu email y contraseña." };
 }

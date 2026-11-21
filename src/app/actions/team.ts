@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 import { auth, signIn, unstable_update } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { rateLimit } from "@/lib/rate-limit";
+import { canManageTeam, type VenueRole } from "@/domain/venue/permissions";
 import {
   acceptInvitationForUser,
   acceptInvitationWithPassword,
@@ -35,7 +36,7 @@ async function requireTeamManager(venueId: string) {
     where: { userId_venueId: { userId: session.user.id, venueId } },
     select: { role: true },
   });
-  return membership?.role === "OWNER" ? session : null;
+  return canManageTeam(membership?.role as VenueRole | undefined) ? session : null;
 }
 
 const FORBIDDEN: TeamActionState = {

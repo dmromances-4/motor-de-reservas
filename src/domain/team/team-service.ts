@@ -8,27 +8,14 @@ import { passwordPolicyError } from "@/domain/auth/password-policy";
 import { BCRYPT_COST } from "@/domain/auth/password-reset";
 import { findUserByEmail } from "@/domain/auth/session-user";
 import { generateToken, hashToken, normalizeEmail } from "@/domain/auth/tokens";
+import { isTeamRole } from "@/domain/venue/permissions";
 import type { UserRole } from "@/generated/prisma/client";
 
-/** Roles que se pueden asignar desde el panel (SUPER_ADMIN no). */
-export const TEAM_ROLES = ["OWNER", "MANAGER", "HOST"] as const;
-export type TeamRole = (typeof TEAM_ROLES)[number];
+export { TEAM_ASSIGNABLE_ROLES as TEAM_ROLES, isTeamRole } from "@/domain/venue/permissions";
+export type { TeamRole } from "@/domain/venue/permissions";
 
 export const INVITATION_TTL_DAYS = 7;
 const INVITATION_TTL_MS = INVITATION_TTL_DAYS * 24 * 60 * 60 * 1000;
-
-export function isTeamRole(value: unknown): value is TeamRole {
-  return typeof value === "string" && (TEAM_ROLES as readonly string[]).includes(value);
-}
-
-/** Solo propietarios del local (o superadmin) gestionan el equipo. */
-export function canManageTeam(
-  user: { isSuperAdmin: boolean; memberships: Array<{ venueId: string; role: UserRole }> },
-  venueId: string,
-): boolean {
-  if (user.isSuperAdmin) return true;
-  return user.memberships.some((m) => m.venueId === venueId && m.role === "OWNER");
-}
 
 export function buildInvitationUrl(token: string, baseUrl = appBaseUrl()): string {
   return `${baseUrl.replace(/\/$/, "")}/invite/${encodeURIComponent(token)}`;

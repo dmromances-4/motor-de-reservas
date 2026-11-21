@@ -73,6 +73,9 @@ export default async function DashboardLayout({
                 </Link>
               </Button>
             )}
+            <Button asChild size="sm" variant="ghost">
+              <Link href="/dashboard/account">Mi cuenta</Link>
+            </Button>
             <form
               action={async () => {
                 "use server";
