@@ -1,25 +1,25 @@
-import { auth, requireVenueAccess } from "@/lib/auth";
-import { getActiveVenueId } from "@/lib/venue-context";
-import { parseGuestListParams } from "@/domain/crm/guest-list";
+import { getCrmAccess } from "@/lib/crm-access";
+import { parseGuestListParams, pickFilters } from "@/domain/crm/guest-list";
 import { exportGuestsCsv } from "@/domain/crm/guest-service";
 
-/** Descarga CSV (UTF-8 con BOM, separador `;`) respetando los filtros activos del listado. */
+/**
+ * Descarga CSV (UTF-8 con BOM, separador `;`) respetando los filtros activos
+ * del listado o la selección (`ids`). Solo MANAGER/OWNER.
+ */
 export async function GET(request: Request) {
-  const session = await auth();
-  if (!session?.user) return new Response("No autorizado", { status: 401 });
-  const venueId = await getActiveVenueId();
-  if (!venueId) return new Response("Sin local activo", { status: 403 });
+  let access;
   try {
-    await requireVenueAccess(venueId);
+    access = await getCrmAccess();
   } catch {
-    return new Response("Prohibido", { status: 403 });
+    return new Response("No autorizado", { status: 401 });
   }
+  if (!access.canManage) return new Response("Prohibido", { status: 403 });
 
   const url = new URL(request.url);
-  const { q, tagId, consentOnly } = parseGuestListParams(
-    Object.fromEntries(url.searchParams.entries()),
-  );
-  const csv = await exportGuestsCsv(venueId, { q, tagId, consentOnly });
+  const raw: Record<string, string[]> = {};
+  for (const k of new Set(url.searchParams.keys())) raw[k] = url.searchParams.getAll(k);
+  const filters = pickFilters(parseGuestListParams(raw));
+  const csv = await exportGuestsCsv(access.venueId, filters);
   const date = new Date().toISOString().slice(0, 10);
 
   return new Response(csv, {

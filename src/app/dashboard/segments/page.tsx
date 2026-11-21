@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getActiveVenueId } from "@/lib/venue-context";
-import { countSegmentGuests } from "@/domain/crm/segment-service";
+import { countSegmentGuests, describeSegment, type SegmentFilters } from "@/domain/crm/segment-service";
 import { SegmentForm } from "@/components/dashboard/segment-form";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { NoVenue } from "@/components/dashboard/no-venue";
@@ -42,7 +42,7 @@ export default async function SegmentsPage() {
             <div key={s.id} className="flex justify-between py-3 text-sm">
               <div>
                 <p className="font-medium">{s.name}</p>
-                <p className="text-zinc-500">{JSON.stringify(s.filters)}</p>
+                <p className="text-zinc-500">{describeSegment((s.filters ?? {}) as SegmentFilters)}</p>
               </div>
               <p className="font-semibold">{countMap[s.id] ?? 0} contactos</p>
             </div>

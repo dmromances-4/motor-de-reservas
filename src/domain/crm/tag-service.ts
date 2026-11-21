@@ -91,6 +91,10 @@ export async function updateTag(
 }
 
 export async function deleteTag(venueId: string, tagId: string) {
+  const tag = await prisma.guestTag.findFirst({ where: { id: tagId, venueId }, select: { autoRule: true } });
+  if (tag?.autoRule) {
+    throw new TagError("Es una etiqueta automática: desactiva su regla en «Etiquetas automáticas»");
+  }
   const res = await prisma.guestTag.deleteMany({ where: { id: tagId, venueId } });
   if (res.count === 0) throw new TagError("Etiqueta no encontrada");
 }
@@ -100,11 +104,11 @@ export async function setGuestTags(venueId: string, guestId: string, tagIds: str
   const guest = await prisma.guest.findFirst({ where: { id: guestId, venueId } });
   if (!guest) throw new TagError("Cliente no encontrado");
   const valid = await prisma.guestTag.findMany({
-    where: { venueId, id: { in: [...new Set(tagIds)] } },
+    where: { venueId, autoRule: null, id: { in: [...new Set(tagIds)] } },
     select: { id: true },
   });
   await prisma.$transaction([
-    prisma.guestTagAssignment.deleteMany({ where: { guestId } }),
+    prisma.guestTagAssignment.deleteMany({ where: { guestId, source: "MANUAL" } }),
     prisma.guestTagAssignment.createMany({
       data: valid.map((t) => ({ guestId, tagId: t.id })),
       skipDuplicates: true,

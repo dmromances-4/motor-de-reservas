@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { createGuestAction, updateGuestAction } from "@/app/actions/guests";
 import { Modal, TagChip, type TagOption } from "./modal";
+import { LANGUAGE_LABELS, type GuestLanguage } from "@/domain/crm/languages";
 
 export type EditableGuest = {
   id: string;
@@ -20,8 +21,15 @@ export type EditableGuest = {
   marketingEmail: boolean;
   marketingSms: boolean;
   marketingWhatsapp: boolean;
+  /** Solo etiquetas manuales (las automáticas no se editan aquí). */
   tagIds: string[];
+  preferredLanguage?: string | null;
+  /** "YYYY-MM-DD" */
+  birthday?: string | null;
+  anniversary?: string | null;
+  isVip?: boolean;
 };
+
 
 export function GuestFormDialog({
   guest,
@@ -64,6 +72,10 @@ export function GuestFormDialog({
       company: str("company"),
       notes: str("notes"),
       allergies: str("allergies"),
+      preferredLanguage: (str("preferredLanguage") || null) as GuestLanguage | null,
+      birthday: str("birthday") || null,
+      anniversary: str("anniversary") || null,
+      isVip: form.get("isVip") === "on",
       marketingEmail: form.get("marketingEmail") === "on",
       marketingSms: form.get("marketingSms") === "on",
       marketingWhatsapp: form.get("marketingWhatsapp") === "on",
@@ -110,10 +122,38 @@ export function GuestFormDialog({
             <Label htmlFor="g-email">Email</Label>
             <Input id="g-email" name="email" type="email" defaultValue={guest?.email ?? ""} />
           </div>
-          <div className="space-y-1 sm:col-span-2">
+          <div className="space-y-1">
             <Label htmlFor="g-company">Empresa</Label>
             <Input id="g-company" name="company" defaultValue={guest?.company ?? ""} />
           </div>
+          <div className="space-y-1">
+            <Label htmlFor="g-lang">Idioma</Label>
+            <select
+              id="g-lang"
+              name="preferredLanguage"
+              defaultValue={guest?.preferredLanguage ?? ""}
+              className="block h-11 w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3 text-sm"
+            >
+              <option value="">Sin indicar</option>
+              {Object.entries(LANGUAGE_LABELS).map(([code, label]) => (
+                <option key={code} value={code}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="g-birthday">Cumpleaños</Label>
+            <Input id="g-birthday" name="birthday" type="date" defaultValue={guest?.birthday ?? ""} />
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="g-anniversary">Aniversario</Label>
+            <Input id="g-anniversary" name="anniversary" type="date" defaultValue={guest?.anniversary ?? ""} />
+          </div>
+          <label className="flex items-center gap-2 text-sm sm:col-span-2">
+            <input type="checkbox" name="isVip" defaultChecked={guest?.isVip} />
+            Marcar como VIP (además de la etiqueta VIP automática)
+          </label>
           <div className="space-y-1 sm:col-span-2">
             <Label htmlFor="g-notes">Notas</Label>
             <textarea
@@ -125,12 +165,12 @@ export function GuestFormDialog({
             />
           </div>
           <div className="space-y-1 sm:col-span-2">
-            <Label htmlFor="g-allergies">Alergias</Label>
+            <Label htmlFor="g-allergies">Otras alergias (texto libre)</Label>
             <Input id="g-allergies" name="allergies" defaultValue={guest?.allergies ?? ""} />
           </div>
 
           <fieldset className="space-y-2 sm:col-span-2">
-            <legend className="text-sm font-medium">Etiquetas</legend>
+            <legend className="text-sm font-medium">Etiquetas manuales</legend>
             {tags.length === 0 ? (
               <p className="text-xs text-[var(--muted)]">
                 Aún no hay etiquetas. Créalas en «Gestionar etiquetas».

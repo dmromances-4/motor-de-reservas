@@ -473,6 +473,17 @@ model Guest {
   marketingConsentAt     DateTime?
   marketingConsentSource ConsentSource?
   preferredLanguage  String?
+  /// Cumpleaños y aniversario (solo se usa día y mes para los avisos).
+  birthday           DateTime?          @db.Date
+  anniversary        DateTime?          @db.Date
+  /// VIP marcado a mano por el equipo (además de la etiqueta automática VIP).
+  isVip              Boolean            @default(false)
+  /// Preferencias estructuradas validadas en src/domain/crm/preferences.ts.
+  preferences        Json?
+  /// Derecho al olvido: datos personales borrados, estadísticas conservadas.
+  anonymizedAt       DateTime?
+  /// Último recálculo de contadores (visitas, no-shows, última visita) y etiquetas automáticas.
+  statsSyncedAt      DateTime?
   createdAt          DateTime           @default(now())
   updatedAt          DateTime           @updatedAt
   venue              Venue              @relation(fields: [venueId], references: [id], onDelete: Cascade)
@@ -484,9 +495,13 @@ model Guest {
   agentConversations AgentConversation[]
   channelIdentities  ChannelIdentity[]
   tagAssignments     GuestTagAssignment[]
+  events             GuestEvent[]
+  dismissalsAsA      GuestDuplicateDismissal[] @relation("DismissalGuestA")
+  dismissalsAsB      GuestDuplicateDismissal[] @relation("DismissalGuestB")
 
   @@index([venueId, email])
   @@index([venueId, phone])
+  @@index([venueId, lastVisitAt])
 }
 
 model GuestNote {
@@ -494,6 +509,8 @@ model GuestNote {
   guestId   String
   authorId  String?
   body      String
+  /// Nota fijada: se muestra destacada en la ficha y en la reserva.
+  pinned    Boolean  @default(false)
   createdAt DateTime @default(now())
   guest     Guest    @relation(fields: [guestId], references: [id], onDelete: Cascade)
   author    User?    @relation(fields: [authorId], references: [id], onDelete: SetNull)
@@ -507,24 +524,61 @@ model GuestTag {
   venueId     String
   name        String
   color       String               @default("#64748b")
+  /// Regla automática (VIP, REGULAR, AT_RISK, NEW, NO_SHOW_REPEAT). Null = etiqueta manual.
+  autoRule    String?
+  /// Umbrales de la regla y si está activa (ver src/domain/crm/auto-tags.ts).
+  autoConfig  Json?
   createdAt   DateTime             @default(now())
   updatedAt   DateTime             @updatedAt
   venue       Venue                @relation(fields: [venueId], references: [id], onDelete: Cascade)
   assignments GuestTagAssignment[]
 
   @@unique([venueId, name])
+  @@unique([venueId, autoRule])
   @@index([venueId])
 }
 
 model GuestTagAssignment {
   guestId   String
   tagId     String
+  /// MANUAL o AUTO (asignada por una regla automática).
+  source    String   @default("MANUAL")
+  /// Explicación de por qué se aplicó (etiquetas automáticas).
+  reason    String?
   createdAt DateTime @default(now())
   guest     Guest    @relation(fields: [guestId], references: [id], onDelete: Cascade)
   tag       GuestTag @relation(fields: [tagId], references: [id], onDelete: Cascade)
 
   @@id([guestId, tagId])
   @@index([tagId])
+}
+
+/// Historial de la ficha: cambios de consentimiento, fusiones, preferencias, RGPD.
+model GuestEvent {
+  id        String   @id @default(cuid())
+  guestId   String
+  /// CONSENT_CHANGED, MERGED, PREFERENCES_UPDATED, ANONYMIZED, DATA_EXPORTED
+  type      String
+  data      Json?
+  actorName String?
+  createdAt DateTime @default(now())
+  guest     Guest    @relation(fields: [guestId], references: [id], onDelete: Cascade)
+
+  @@index([guestId, createdAt])
+}
+
+/// Pareja de clientes marcada como "no es duplicado" (guestAId < guestBId).
+model GuestDuplicateDismissal {
+  id        String   @id @default(cuid())
+  venueId   String
+  guestAId  String
+  guestBId  String
+  createdAt DateTime @default(now())
+  guestA    Guest    @relation("DismissalGuestA", fields: [guestAId], references: [id], onDelete: Cascade)
+  guestB    Guest    @relation("DismissalGuestB", fields: [guestBId], references: [id], onDelete: Cascade)
+
+  @@unique([guestAId, guestBId])
+  @@index([venueId])
 }
 
 model GuestSegment {

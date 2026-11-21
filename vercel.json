@@ -11,6 +11,10 @@
     {
       "path": "/api/cron/reconfirmations",
       "schedule": "30 * * * *"
+    },
+    {
+      "path": "/api/cron/crm-sync",
+      "schedule": "15 4,12 * * *"
     }
   ]
 }
