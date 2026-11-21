@@ -8,17 +8,20 @@ import {
 } from "@/domain/venue/create-venue";
 
 export async function POST(request: NextRequest) {
-  const body = await request.json();
+  const body = await request.json().catch(() => null);
   const parsed = signupSchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
+    return NextResponse.json(
+      { error: parsed.error.issues[0]?.message ?? "Revisa los datos del formulario." },
+      { status: 400 },
+    );
   }
 
   const existing = await prisma.user.findUnique({
     where: { email: parsed.data.email },
   });
   if (existing) {
-    return NextResponse.json({ error: "Email already registered" }, { status: 409 });
+    return NextResponse.json({ error: "Ese email ya tiene una cuenta. Inicia sesión o recupera tu contraseña." }, { status: 409 });
   }
 
   const passwordHash = await bcrypt.hash(parsed.data.password, 10);
@@ -34,6 +37,7 @@ export async function POST(request: NextRequest) {
         create: {
           role: "OWNER",
           venue: {
+            // Nace con el progreso del asistente de alta (/onboarding).
             create: buildVenueCreateInput(parsed.data.venueName, slug),
           },
         },

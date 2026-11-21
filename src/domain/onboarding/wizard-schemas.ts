@@ -9,6 +9,7 @@ import {
   ESTABLISHMENT_TYPES,
 } from "@/domain/venue/taxonomy";
 import { validateServiceProposals, type ServiceProposal } from "@/domain/venue/opening-hours";
+import { contrastRatio } from "@/domain/widget/config";
 import { quickFloorProblem, quickFloorShape } from "./quick-floor";
 
 /** Igual que MAX_GALLERY_PHOTOS de profile.ts (no se importa: arrastraría Prisma al cliente). */
@@ -181,6 +182,11 @@ export const WIDGET_PALETTE = [
   "#854d0e",
   "#111827",
 ] as const;
+
+/** Texto de botón legible (blanco o casi negro) sobre el color elegido. */
+export function readableTextOn(color: string): string {
+  return contrastRatio(color, "#ffffff") >= contrastRatio(color, "#111827") ? "#ffffff" : "#111827";
+}
 
 /** Paso 5: color y logo del widget. */
 export const widgetStepSchema = z.object({

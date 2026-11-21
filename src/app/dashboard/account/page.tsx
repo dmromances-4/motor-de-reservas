@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { AccountSecurity } from "@/components/auth/account-security";
@@ -37,6 +38,13 @@ export default async function StaffAccountPage({ searchParams }: { searchParams:
             <dd className="truncate font-medium text-[var(--ink)]">{session.user.email}</dd>
           </div>
         </dl>
+        {session.user.isSuperAdmin && (
+          <p className="mt-5 text-sm">
+            <Link href="/dashboard/admin" className="font-semibold text-[var(--teal-deep)] underline-offset-4 hover:underline">
+              Super admin: crear y configurar locales para clientes
+            </Link>
+          </p>
+        )}
         <div className="mt-5">
           <p className="text-xs text-[var(--muted)]">Locales</p>
           {session.user.memberships.length === 0 ? (

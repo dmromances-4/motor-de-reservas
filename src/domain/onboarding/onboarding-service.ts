@@ -26,6 +26,7 @@ import {
   detailsSchema,
   parseFloorStep,
   parseDraft,
+  readableTextOn,
   rulesStepSchema,
   widgetStepSchema,
   type BasicsInput,
@@ -352,6 +353,13 @@ export async function saveFloorStep(venueId: string, input: FloorStepInput) {
   await markStepDone(venueId, "floor");
 }
 
+/** Conserva el plano que ya tenía el local (hecho en el editor) y sigue. */
+export async function keepCurrentFloor(venueId: string) {
+  const tables = await prisma.table.count({ where: { zone: { venueId } } });
+  if (tables === 0) throw new OnboardingError("NO_TABLES", "Todavía no tienes mesas: crea la sala rápida o indica tu aforo.");
+  await markStepDone(venueId, "floor");
+}
+
 // ---------------------------------------------------------------------------
 // Paso 4: reglas
 
@@ -401,11 +409,17 @@ export async function saveRulesStep(venueId: string, input: RulesStepInput) {
 // ---------------------------------------------------------------------------
 // Paso 5: widget
 
+
 export async function saveWidgetStep(venueId: string, input: WidgetStepInput) {
   const data = widgetStepSchema.parse(input);
   const current = await getWidgetConfig(venueId);
   if (!current) throw new OnboardingError("VENUE_NOT_FOUND", "Local no encontrado.");
-  await saveWidgetConfig(venueId, { ...current, primaryColor: data.primaryColor, logoUrl: data.logoUrl });
+  await saveWidgetConfig(venueId, {
+    ...current,
+    primaryColor: data.primaryColor,
+    logoUrl: data.logoUrl,
+    buttonTextColor: readableTextOn(data.primaryColor),
+  });
   await markStepDone(venueId, "widget");
 }
 
