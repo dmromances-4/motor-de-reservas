@@ -1,0 +1,17 @@
+{
+  "id": "ChIJCafeAbierto24h0003",
+  "displayName": { "text": "Café Central 24h" },
+  "formattedAddress": "Av. de la Constitución, 1, 41004 Sevilla, España",
+  "addressComponents": [
+    { "longText": "Sevilla", "types": ["locality", "political"] },
+    { "longText": "41004", "types": ["postal_code"] }
+  ],
+  "priceLevel": "PRICE_LEVEL_INEXPENSIVE",
+  "primaryType": "cafe",
+  "types": ["cafe", "coffee_shop", "food", "establishment"],
+  "regularOpeningHours": {
+    "periods": [{ "open": { "day": 0, "hour": 0, "minute": 0 } }],
+    "weekdayDescriptions": ["lunes: Abierto 24 horas"]
+  },
+  "businessStatus": "OPERATIONAL"
+}

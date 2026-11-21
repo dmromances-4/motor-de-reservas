@@ -194,6 +194,10 @@ model Venue {
   capacityMode             String              @default("simple")
   totalCapacity            Int                 @default(50)
   slotIntervalMinutes      Int                 @default(15)
+  /// Antelación mínima (minutos) para reservas online (widget/marketplace). 0 = sin mínimo.
+  minAdvanceMinutes        Int                 @default(0)
+  /// Antelación máxima (días) para reservas online (widget/marketplace). Null = sin límite.
+  maxAdvanceDays           Int?
   cancellationHours        Int                 @default(24)
   depositRequired          Boolean             @default(false)
   agentTableOptimizationEnabled Boolean        @default(false)
@@ -274,6 +278,7 @@ model Venue {
   waitlistEntries          WaitlistEntry[]
   availabilityBlocks       AvailabilityBlock[]
   closureExceptions        ClosureException[]
+  onboarding               VenueOnboarding?
   notificationLogs         NotificationLog[]
   favorites                Favorite[]
   reviews                  Review[]
@@ -319,6 +324,33 @@ model Membership {
 
   @@unique([userId, venueId])
   @@index([venueId])
+}
+
+/// Progreso del asistente de alta y del checklist "Primeros pasos" de un local.
+model VenueOnboarding {
+  id                   String    @id @default(cuid())
+  venueId              String    @unique
+  /// Paso actual del asistente (ver src/domain/onboarding/steps.ts).
+  currentStep          String    @default("google")
+  completedSteps       String[]  @default([])
+  /// Borrador del asistente: datos importados de Google, propuesta de turnos, etc.
+  draft                Json?
+  completedAt          DateTime?
+  /// Usuario que creó el local (p. ej. un super admin que da de alta a un cliente).
+  createdById          String?
+  /// Email del cliente al que pertenece el local creado por un super admin; al
+  /// registrarse o entrar con ese email recibe la membresía OWNER.
+  pendingOwnerEmail    String?
+  /// Elementos del checklist marcados a mano (p. ej. "web").
+  checklistDone        String[]  @default([])
+  checklistDismissedAt DateTime?
+  /// IDs de los datos de ejemplo creados ({ guestIds, reservationIds }).
+  sampleData           Json?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+  venue                Venue     @relation(fields: [venueId], references: [id], onDelete: Cascade)
+
+  @@index([pendingOwnerEmail])
 }
 
 model Service {
