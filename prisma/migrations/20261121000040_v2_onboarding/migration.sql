@@ -1,9 +1,5 @@
--- v2 onboarding: asistente de alta, checklist "Primeros pasos" y ventana de reserva online.
--- Solo añade columnas con valor por defecto y una tabla nueva: no toca datos existentes.
--- AlterTable
-ALTER TABLE "Venue" ADD COLUMN     "maxAdvanceDays" INTEGER,
-ADD COLUMN     "minAdvanceMinutes" INTEGER NOT NULL DEFAULT 0;
-
+-- v2 onboarding: asistente de alta, checklist "Primeros pasos".
+-- Solo añade una tabla nueva: no toca datos existentes.
 -- CreateTable
 CREATE TABLE "VenueOnboarding" (
     "id" TEXT NOT NULL,

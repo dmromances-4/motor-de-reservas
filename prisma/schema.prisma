@@ -194,10 +194,6 @@ model Venue {
   capacityMode             String              @default("simple")
   totalCapacity            Int                 @default(50)
   slotIntervalMinutes      Int                 @default(15)
-  /// Antelación mínima (minutos) para reservas online (widget/marketplace). 0 = sin mínimo.
-  minAdvanceMinutes        Int                 @default(0)
-  /// Antelación máxima (días) para reservas online (widget/marketplace). Null = sin límite.
-  maxAdvanceDays           Int?
   cancellationHours        Int                 @default(24)
   depositRequired          Boolean             @default(false)
   agentTableOptimizationEnabled Boolean        @default(false)
