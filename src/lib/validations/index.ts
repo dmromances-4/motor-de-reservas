@@ -22,6 +22,7 @@ export const createReservationSchema = z.object({
   allergies: z.string().max(500).optional(),
   source: z.enum(["WIDGET", "PHONE", "WALK_IN", "MARKETPLACE"]).default("WIDGET"),
   promoCode: z.string().max(32).optional(),
+  occasion: z.string().max(40).optional(),
 });
 
 export const updateReservationSchema = z.object({

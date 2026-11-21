@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
 import { requireVenueAccess } from "@/lib/auth";
+import { requireSettingsEditor } from "@/lib/settings-access";
 import { getActiveVenueId } from "@/lib/venue-context";
 import type { AverageTicketRange, DressCode } from "@/generated/prisma/client";
 import { normalizeSocialUrl } from "@/domain/venue/taxonomy";
@@ -77,7 +78,7 @@ export async function updateVenueSettings(data: {
   agentTableOptimizationEnabled?: boolean;
   agentChatEnabled?: boolean;
 }): Promise<UpdateVenueSettingsResult> {
-  await requireVenueAccess(data.venueId);
+  await requireSettingsEditor(data.venueId);
 
   try {
     if (
@@ -217,7 +218,7 @@ export async function updateServiceSchedule(data: {
   closeTime: string;
   isActive: boolean;
 }) {
-  await requireVenueAccess(data.venueId);
+  await requireSettingsEditor(data.venueId);
 
   const service = await prisma.service.findFirst({
     where: { id: data.serviceId, venueId: data.venueId },

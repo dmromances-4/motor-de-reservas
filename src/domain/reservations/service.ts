@@ -142,16 +142,25 @@ export async function createReservation(data: CreateReservationData) {
   const channel = channelForSource(source);
 
   // Garantía online (tarjeta o depósito): el widget pasa antes por Stripe; una
-  // reserva WIDGET que la necesita y llega sin ella se rechaza.
-  if (source === "WIDGET") {
+  // reserva online que la necesita y llega sin ella se rechaza.
+  // El marketplace con depósito propio pagado también cuenta como garantía.
+  if (source === "WIDGET" || source === "MARKETPLACE") {
     const guarantee = resolveGuarantee(venue, data.partySize, data.dateTime.slice(0, 10));
     if (
       guarantee.required &&
-      !(guarantee.mode === "DEPOSIT" && data.depositStatus === "PAID") &&
+      data.depositStatus !== "PAID" &&
       !(guarantee.mode === "CARD" && data.stripePaymentMethodId)
     ) {
       throw new Error("GUARANTEE_REQUIRED");
     }
+  }
+
+  if (source === "WIDGET" && !data.phone?.trim()) {
+    const widget = await prisma.venueWidgetSettings.findUnique({
+      where: { venueId: venue.id },
+      select: { phoneRequired: true },
+    });
+    if (widget?.phoneRequired) throw new Error("PHONE_REQUIRED");
   }
 
   const durationMinutes = resolveDurationMinutes(
