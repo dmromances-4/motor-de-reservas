@@ -5,6 +5,7 @@ import { DashboardSidebar } from "@/components/dashboard/sidebar";
 import { Button } from "@/components/ui/button";
 import { PushNotificationsButton } from "@/components/dashboard/push-notifications-button";
 import { getVapidPublicKey } from "@/domain/push/config";
+import { GuestQuickSearch } from "@/components/dashboard/guests/guest-quick-search";
 
 export default async function DashboardLayout({
   children,
@@ -61,6 +62,7 @@ export default async function DashboardLayout({
             </div>
           </div>
           <div className="flex items-center gap-2">
+            {(membership || session.user.isSuperAdmin) && <GuestQuickSearch />}
             {(membership || session.user.isSuperAdmin) && (
               <PushNotificationsButton publicKey={getVapidPublicKey()} />
             )}

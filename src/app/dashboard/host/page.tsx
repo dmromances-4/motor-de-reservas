@@ -13,6 +13,7 @@ import { effectiveStatus } from "@/domain/reservations/status";
 import { computeServiceOccupancy } from "@/domain/reservations/occupancy";
 import { getLiveFloor } from "@/domain/floor-plan/floor-plan-service";
 import { getSettingsAccess } from "@/lib/settings-access";
+import { loadGuestAlerts } from "@/domain/crm/crm-service";
 
 export default async function HostPage() {
   const session = await auth();
@@ -60,9 +61,13 @@ export default async function HostPage() {
     orderBy: { dateTime: "asc" },
   });
 
-  const [liveFloor, access] = await Promise.all([
+  const [liveFloor, access, guestAlerts] = await Promise.all([
     getLiveFloor(venueId, { now }),
     getSettingsAccess(venueId),
+    loadGuestAlerts(
+      venueId,
+      reservations.map((r) => ({ guestId: r.guestId, at: r.dateTime })),
+    ),
   ]);
 
   const tables = venue.zones.flatMap((z) => z.tables);
@@ -107,6 +112,8 @@ export default async function HostPage() {
     id: r.id,
     partySize: r.partySize,
     guestName: `${r.guest.firstName} ${r.guest.lastName ?? ""}`.trim(),
+    guestId: r.guestId,
+    guestAlerts: guestAlerts.get(r.guestId) ?? [],
     serviceId: r.serviceId,
     serviceName: r.service.name,
     timeLabel: formatTime(r.dateTime, tz),

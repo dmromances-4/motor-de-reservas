@@ -98,8 +98,9 @@ export async function exportGuestData(venueId: string, guestId: string, actorNam
     },
     tags: guest.tagAssignments.map((a) => a.tag.name),
     internalNotes: guest.guestNotes,
-    reservations: guest.reservations.map(({ id: _id, service, ...r }) => ({
+    reservations: guest.reservations.map(({ service, ...r }) => ({
       ...r,
+      id: undefined,
       service: service?.name ?? null,
     })),
     communications: notifications,

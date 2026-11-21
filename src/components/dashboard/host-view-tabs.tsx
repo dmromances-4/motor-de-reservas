@@ -12,11 +12,17 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { ServiceOccupancy } from "@/domain/reservations/occupancy";
 import type { LiveFloor } from "@/domain/floor-plan/floor-plan-service";
 import { cn } from "@/lib/utils";
+import Link from "next/link";
+import { GuestAlertChips } from "@/components/dashboard/guests/guest-alerts";
+import type { GuestAlert } from "@/domain/crm/preferences";
 
 type ReservationRow = {
   id: string;
   partySize: number;
   guestName: string;
+  /** Ficha del cliente y avisos de preferencias/alergias (CRM). */
+  guestId?: string;
+  guestAlerts?: GuestAlert[];
   serviceId: string;
   serviceName: string;
   timeLabel: string;
@@ -221,8 +227,18 @@ export function HostViewTabs({
                 >
                   <div className="space-y-1">
                     <p className="font-semibold">
-                      {r.timeLabel} — {r.guestName}
+                      {r.timeLabel} —{" "}
+                      {r.guestId ? (
+                        <Link href={`/dashboard/guests/${r.guestId}`} className="hover:underline">
+                          {r.guestName}
+                        </Link>
+                      ) : (
+                        r.guestName
+                      )}
                     </p>
+                    {r.guestAlerts && r.guestAlerts.length > 0 && (
+                      <GuestAlertChips alerts={r.guestAlerts} compact max={4} />
+                    )}
                     <p className="text-sm text-zinc-500">
                       {r.partySize} pax · {r.serviceName}
                       {r.tableNames.length > 0 && ` · Mesa ${r.tableNames.join(", ")}`}

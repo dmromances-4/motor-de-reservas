@@ -26,10 +26,38 @@ export async function listDuplicatePairs(venueId: string, limit = 100) {
   return { total: pairs.length, pairs: pairs.slice(0, limit) };
 }
 
-/** Duplicados de un cliente concreto (aviso en la ficha). */
+/** Duplicados de un cliente concreto (aviso en la ficha), con una consulta acotada. */
 export async function duplicatesOf(venueId: string, guestId: string): Promise<DuplicatePair[]> {
-  const { pairs } = await listDuplicatePairs(venueId, Number.MAX_SAFE_INTEGER);
-  return pairs.filter((p) => p.a === guestId || p.b === guestId);
+  const g = await prisma.guest.findFirst({
+    where: { id: guestId, venueId },
+    select: { id: true, firstName: true, lastName: true, email: true, phone: true, anonymizedAt: true },
+  });
+  if (!g || g.anonymizedAt) return [];
+  const digits = (g.phone ?? "").replace(/\D/g, "").slice(-9);
+  const local = g.email?.split("@")[0]?.split("+")[0]?.replace(/\./g, "");
+  const or: Prisma.GuestWhereInput[] = [];
+  if (digits.length >= 6) or.push({ phone: { contains: digits.slice(-6) } });
+  if (local && local.length >= 3) or.push({ email: { contains: local.slice(0, 3), mode: "insensitive" } });
+  if (g.lastName) {
+    or.push({
+      firstName: { startsWith: g.firstName.slice(0, 1), mode: "insensitive" },
+      lastName: { startsWith: g.lastName.slice(0, 1), mode: "insensitive" },
+    });
+  }
+  if (!or.length) return [];
+  const [candidates, dismissals] = await Promise.all([
+    prisma.guest.findMany({
+      where: { venueId, anonymizedAt: null, id: { not: guestId }, OR: or },
+      select: { id: true, firstName: true, lastName: true, email: true, phone: true },
+      take: 1000,
+    }),
+    prisma.guestDuplicateDismissal.findMany({
+      where: { OR: [{ guestAId: guestId }, { guestBId: guestId }] },
+      select: { guestAId: true, guestBId: true },
+    }),
+  ]);
+  const dismissed = new Set(dismissals.map((d) => dismissalKey(d.guestAId, d.guestBId)));
+  return findDuplicatePairs([g, ...candidates], dismissed).filter((p) => p.a === guestId || p.b === guestId);
 }
 
 export async function dismissDuplicate(venueId: string, x: string, y: string) {

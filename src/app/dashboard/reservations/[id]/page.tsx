@@ -11,6 +11,8 @@ import { ServedBySelect } from "@/components/dashboard/served-by-select";
 import { StatusPill, statusLabel } from "@/components/dashboard/status-legend";
 import { effectiveStatus } from "@/domain/reservations/status";
 import { EMAIL_TEMPLATE_DEFAULTS } from "@/domain/communications/catalog";
+import { loadGuestAlerts } from "@/domain/crm/crm-service";
+import { GuestAlertChips } from "@/components/dashboard/guests/guest-alerts";
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -57,6 +59,12 @@ export default async function ReservationDetailPage({ params }: Props) {
     })
   ).map((m) => ({ id: m.user.id, name: m.user.name }));
   const displayStatus = effectiveStatus(reservation);
+  const guestAlerts =
+    (
+      await loadGuestAlerts(reservation.venueId, [
+        { guestId: reservation.guestId, at: reservation.dateTime },
+      ])
+    ).get(reservation.guestId) ?? [];
 
   return (
     <div className="space-y-6">
@@ -69,7 +77,9 @@ export default async function ReservationDetailPage({ params }: Props) {
             ← Volver a reservas
           </Link>
           <h2 className="mt-2 text-2xl font-bold">
-            {reservation.guest.firstName} {reservation.guest.lastName ?? ""}
+            <Link href={`/dashboard/guests/${reservation.guestId}`} className="hover:underline">
+              {reservation.guest.firstName} {reservation.guest.lastName ?? ""}
+            </Link>
           </h2>
           <p className="text-zinc-500">
             {formatDate(reservation.dateTime, reservation.venue.timezone)}{" "}
@@ -89,6 +99,15 @@ export default async function ReservationDetailPage({ params }: Props) {
           <StatusPill status={displayStatus} />
         </div>
       </div>
+
+      {guestAlerts.length > 0 && (
+        <section
+          aria-label="Avisos del cliente"
+          className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4"
+        >
+          <GuestAlertChips alerts={guestAlerts} />
+        </section>
+      )}
 
       <div className="flex flex-wrap items-center justify-between gap-4">
         <ReservationActions

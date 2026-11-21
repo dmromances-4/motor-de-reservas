@@ -50,7 +50,8 @@ export function buildSegmentWhere(
   const ids = filters.guestIds?.filter((x) => typeof x === "string") ?? [];
   if (ids.length) {
     if (!hasCriteria(filters)) return { venueId, id: { in: ids } };
-    const { venueId: _v, ...criteria } = buildSegmentWhere(venueId, { ...filters, guestIds: undefined });
+    const criteria = buildSegmentWhere(venueId, { ...filters, guestIds: undefined });
+    delete criteria.venueId;
     return { venueId, OR: [criteria, { id: { in: ids } }] };
   }
   const where: Prisma.GuestWhereInput = { venueId };
