@@ -25,6 +25,13 @@ import {
   isVisitFinished,
 } from "@/domain/reservations/status";
 import { queueReservationPush } from "@/domain/push/service";
+import {
+  channelForSource,
+  resolveDurationMinutes,
+  parseDurationRules,
+  type BookingChannel,
+} from "@/domain/availability/rules";
+import { resolveGuarantee } from "@/domain/payments/guarantee";
 import type {
   PaymentStatus,
   ReservationSource,
@@ -42,12 +49,16 @@ type CreateReservationData = {
   phone?: string;
   notes?: string;
   allergies?: string;
+  occasion?: string;
   source?: ReservationSource;
   dinerUserId?: string;
   depositAmountCents?: number;
   depositStatus?: PaymentStatus;
   stripeCheckoutSessionId?: string;
   stripePaymentIntentId?: string;
+  /** Garantía con tarjeta (Stripe SetupIntent). */
+  stripeCustomerId?: string;
+  stripePaymentMethodId?: string;
   commissionAmountCents?: number;
   promoCode?: string;
   tableIds?: string[];
@@ -65,6 +76,7 @@ export async function getAvailabilityBySlug(params: {
   date: string;
   partySize: number;
   serviceId?: string;
+  channel?: BookingChannel;
 }) {
   const venue = await prisma.venue.findUnique({
     where: { slug: params.slug },
@@ -78,12 +90,35 @@ export async function getAvailabilityBySlug(params: {
     date: params.date,
     partySize: params.partySize,
     serviceId: params.serviceId,
+    channel: params.channel ?? "online",
   });
 
   if (!input) return { venue, slots: [], services: venue.services };
 
   const slots = calculateSlots(input);
   return { venue, slots, services: venue.services };
+}
+
+/**
+ * Comprueba (sin reservar) que un slot sigue libre para el canal online. Lo usa
+ * el flujo de pago con garantía antes de mandar al cliente a Stripe.
+ */
+export async function assertSlotBookable(params: {
+  venueId: string;
+  serviceId: string;
+  dateTime: string;
+  partySize: number;
+}) {
+  const input = await buildAvailabilityInput({
+    venueId: params.venueId,
+    date: params.dateTime.slice(0, 10),
+    partySize: params.partySize,
+    serviceId: params.serviceId,
+    channel: "online",
+  });
+  if (!input || !validateSlotAvailable(input, params.dateTime)) {
+    throw new Error("SLOT_UNAVAILABLE");
+  }
 }
 
 export async function createMarketplaceReservation(
@@ -102,6 +137,28 @@ export async function createReservation(data: CreateReservationData) {
     where: { id: data.serviceId, venueId: venue.id, isActive: true },
   });
   if (!service) throw new Error("SERVICE_NOT_FOUND");
+
+  const source = data.source ?? "WIDGET";
+  const channel = channelForSource(source);
+
+  // Garantía online (tarjeta o depósito): el widget pasa antes por Stripe; una
+  // reserva WIDGET que la necesita y llega sin ella se rechaza.
+  if (source === "WIDGET") {
+    const guarantee = resolveGuarantee(venue, data.partySize, data.dateTime.slice(0, 10));
+    if (
+      guarantee.required &&
+      !(guarantee.mode === "DEPOSIT" && data.depositStatus === "PAID") &&
+      !(guarantee.mode === "CARD" && data.stripePaymentMethodId)
+    ) {
+      throw new Error("GUARANTEE_REQUIRED");
+    }
+  }
+
+  const durationMinutes = resolveDurationMinutes(
+    parseDurationRules(venue.durationRules),
+    data.partySize,
+    service.durationMinutes,
+  );
 
   const commsSettings = await prisma.venueCommunicationSettings.findUnique({
     where: { venueId: venue.id },
@@ -125,6 +182,7 @@ export async function createReservation(data: CreateReservationData) {
         date: data.dateTime.slice(0, 10),
         partySize: data.partySize,
         serviceId: service.id,
+        channel,
       },
       tx,
     );
@@ -160,7 +218,7 @@ export async function createReservation(data: CreateReservationData) {
       const resStart = new Date(data.dateTime);
       const resEnd = addMinutes(
         resStart,
-        service.durationMinutes + venue.bufferMinutes,
+        durationMinutes + venue.bufferMinutes,
       );
 
       const overlapping = await tx.reservation.findMany({
@@ -258,11 +316,14 @@ export async function createReservation(data: CreateReservationData) {
         dinerUserId: data.dinerUserId,
         dateTime: new Date(data.dateTime),
         partySize: data.partySize,
-        durationMinutes: service.durationMinutes,
+        durationMinutes: slot?.durationMinutes ?? durationMinutes,
         status: initial.status,
-        source: data.source ?? "WIDGET",
+        source,
         notes: data.notes,
         allergies: data.allergies,
+        occasion: data.occasion,
+        stripeCustomerId: data.stripeCustomerId,
+        stripePaymentMethodId: data.stripePaymentMethodId,
         depositAmountCents: data.depositAmountCents,
         depositStatus: data.depositStatus,
         stripeCheckoutSessionId: data.stripeCheckoutSessionId,
@@ -377,6 +438,7 @@ export async function updateReservation(
     if (!member) throw new Error("INVALID_STAFF");
   }
 
+  let newDurationMinutes: number | undefined;
   if (data.dateTime || data.partySize) {
     const targetDateTime = data.dateTime ?? existing.dateTime.toISOString();
     const input = await buildAvailabilityInput({
@@ -385,9 +447,17 @@ export async function updateReservation(
       partySize: data.partySize ?? existing.partySize,
       serviceId: existing.serviceId,
       excludeReservationId: reservationId,
+      // Un cambio del equipo solo respeta el aforo físico; uno del cliente
+      // (agente IA, enlace) respeta las reglas online.
+      channel: changedBy ? "staff" : "online",
     });
     if (!input || !validateSlotAvailable(input, targetDateTime)) {
       throw new Error("SLOT_UNAVAILABLE");
+    }
+    if (data.partySize && data.partySize !== existing.partySize) {
+      newDurationMinutes = calculateSlots(input).find(
+        (s) => s.dateTime === new Date(targetDateTime).toISOString(),
+      )?.durationMinutes;
     }
   }
 
@@ -396,6 +466,7 @@ export async function updateReservation(
     data: {
       status: statusChange,
       partySize: data.partySize,
+      durationMinutes: newDurationMinutes,
       dateTime: data.dateTime ? new Date(data.dateTime) : undefined,
       notes: data.notes,
       servedById: data.servedById,
@@ -443,6 +514,9 @@ export async function updateReservation(
       where: { id: updated.guestId },
       data: { noShowCount: { increment: 1 } },
     });
+    // Penalización no-show a la tarjeta en garantía (no bloqueante).
+    const { safeChargeNoShowPenalty } = await import("@/domain/payments/stripe-service");
+    await safeChargeNoShowPenalty(reservationId);
   } else if (existing.status === "NO_SHOW") {
     // Corrección de un no-show: el cliente sí ha venido.
     await prisma.guest.updateMany({

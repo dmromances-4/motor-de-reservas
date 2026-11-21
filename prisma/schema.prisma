@@ -227,6 +227,32 @@ model Venue {
   tiktokUrl                String?
   preferenceTags           String[]            @default([])
   dressCode                DressCode?
+  websiteUrl               String?
+  facebookUrl              String?
+  /// Reglas de reserva online (v2 config). Ver src/domain/availability/rules.ts
+  /// Antelación mínima en minutos para reservar online (0 = sin límite).
+  minAdvanceMinutes        Int                 @default(0)
+  /// Antelación máxima en días para reservar online.
+  maxAdvanceDays           Int                 @default(90)
+  /// Tamaño máximo de grupo online (null = maxPartySize).
+  maxOnlinePartySize       Int?
+  /// Cubiertos reservados para walk-in/teléfono en modo simple (no se ofrecen online).
+  walkInReservedCovers     Int                 @default(0)
+  /// Duración según tamaño de grupo: [{ "minParty": 1, "maxParty": 2, "minutes": 90 }, ...]. Null = duración del servicio.
+  durationRules            Json?
+  waitlistEnabled          Boolean             @default(false)
+  /// Política de garantía online: NONE | CARD | DEPOSIT.
+  guaranteeMode            String              @default("NONE")
+  /// Depósito por persona (DEPOSIT) en céntimos.
+  depositPerPersonCents    Int                 @default(0)
+  /// La garantía solo aplica a grupos desde este tamaño (null = todos los tamaños).
+  guaranteeMinPartySize    Int?
+  /// Fechas concretas (YYYY-MM-DD) en las que se exige garantía además de los grupos.
+  guaranteeDates           String[]            @default([])
+  /// Penalización por no-show por persona en céntimos (cargo a la tarjeta en garantía).
+  noShowFeeCents           Int                 @default(0)
+  /// Condiciones de la reserva mostradas (y aceptadas) en el widget.
+  termsText                String?
   createdAt                DateTime            @default(now())
   updatedAt                DateTime            @updatedAt
   organization             Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
@@ -253,6 +279,7 @@ model Venue {
   pushPreferences          PushPreference[]
   emailTemplates           VenueEmailTemplate[]
   communicationSettings    VenueCommunicationSettings?
+  widgetSettings           VenueWidgetSettings?
 
   @@index([organizationId])
   @@index([isListedOnMarketplace, city])
@@ -290,6 +317,15 @@ model Service {
   name               String
   sortOrder          Int                 @default(0)
   durationMinutes    Int                 @default(90)
+  /// Intervalo entre slots propio del servicio (null = el del local).
+  slotIntervalMinutes Int?
+  /// Aforo máximo de cubiertos en todo el servicio (null = sin límite propio).
+  maxCoversPerService Int?
+  /// Control de entradas: máx. cubiertos que empiezan en un mismo slot (null = sin límite).
+  maxCoversPerSlot   Int?
+  /// Máx. reservas que empiezan en un mismo slot (null = sin límite).
+  maxReservationsPerSlot Int?
+  color              String?
   isActive           Boolean             @default(true)
   createdAt          DateTime            @default(now())
   updatedAt          DateTime            @updatedAt
@@ -298,6 +334,7 @@ model Service {
   reservations       Reservation[]
   waitlistEntries    WaitlistEntry[]
   availabilityBlocks AvailabilityBlock[]
+  closureExceptions  ClosureException[]
 
   @@index([venueId])
 }
@@ -308,20 +345,35 @@ model ServiceSchedule {
   dayOfWeek Int
   openTime  String
   closeTime String
+  /// Última hora a la que se puede empezar una reserva (null = cierre - duración).
+  lastBookingTime String?
   isActive  Boolean @default(true)
   service   Service @relation(fields: [serviceId], references: [id], onDelete: Cascade)
 
   @@unique([serviceId, dayOfWeek])
 }
 
+/// Excepción de calendario: cierre, festivo, horario especial o evento.
 model ClosureException {
-  id       String   @id @default(cuid())
-  venueId  String
-  date     DateTime @db.Date
-  reason   String?
-  venue    Venue    @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  id              String   @id @default(cuid())
+  venueId         String
+  date            DateTime @db.Date
+  reason          String?
+  /// CLOSED | HOLIDAY | SPECIAL_HOURS | EVENT
+  type            String   @default("CLOSED")
+  /// Null = afecta a todos los servicios del día.
+  serviceId       String?
+  /// SPECIAL_HOURS / EVENT: horario que sustituye al semanal.
+  openTime        String?
+  closeTime       String?
+  lastBookingTime String?
+  /// EVENT: si true no se aceptan reservas online ese día (solo el equipo).
+  closesOnline    Boolean  @default(false)
+  createdAt       DateTime @default(now())
+  venue           Venue    @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  service         Service? @relation(fields: [serviceId], references: [id], onDelete: Cascade)
 
-  @@unique([venueId, date])
+  @@index([venueId, date])
 }
 
 model Zone {
@@ -351,6 +403,8 @@ model Table {
   height       Float              @default(80)
   shape        String             @default("rect")
   rotation     Int                @default(0)
+  /// false = mesa reservada para walk-in/teléfono: no se ofrece online.
+  onlineBookable Boolean          @default(true)
   zone         Zone               @relation(fields: [zoneId], references: [id], onDelete: Cascade)
   reservations ReservationTable[]
 
@@ -471,6 +525,13 @@ model Reservation {
   servedById              String?
   /// Momento en que el cliente reconfirmó su asistencia desde el enlace del email.
   reconfirmedAt           DateTime?
+  /// Ocasión indicada en el widget (cumpleaños, aniversario...).
+  occasion                String?
+  /// Garantía con tarjeta (Stripe SetupIntent): cliente y método de pago guardados.
+  stripeCustomerId        String?
+  stripePaymentMethodId   String?
+  /// Penalización no-show cobrada (céntimos).
+  noShowChargeCents       Int?
   createdAt               DateTime                   @default(now())
   updatedAt               DateTime                   @updatedAt
   venue                   Venue                      @relation(fields: [venueId], references: [id], onDelete: Cascade)
@@ -911,4 +972,26 @@ model VenueCommunicationSettings {
   createdAt                DateTime @default(now())
   updatedAt                DateTime @updatedAt
   venue                    Venue    @relation(fields: [venueId], references: [id], onDelete: Cascade)
+}
+
+/// Configuración visual y de campos del widget público de reservas.
+model VenueWidgetSettings {
+  id              String   @id @default(cuid())
+  venueId         String   @unique
+  buttonTextColor String   @default("#ffffff")
+  backgroundColor String   @default("#ffffff")
+  textColor       String   @default("#1f2937")
+  borderRadius    Int      @default(12)
+  /// Clave de fuente de src/domain/widget/config.ts (system, inter, lora...).
+  fontFamily      String   @default("system")
+  defaultLanguage String   @default("es")
+  welcomeMessage  String?
+  phoneRequired   Boolean  @default(false)
+  askAllergies    Boolean  @default(true)
+  askOccasion     Boolean  @default(false)
+  askNotes        Boolean  @default(true)
+  askPromoCode    Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  venue           Venue    @relation(fields: [venueId], references: [id], onDelete: Cascade)
 }

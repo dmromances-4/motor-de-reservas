@@ -1,5 +1,5 @@
-import { addMinutes, parseISO, startOfDay } from "date-fns";
-import { fromZonedTime, toZonedTime } from "date-fns-tz";
+import { addDays, addMinutes, parseISO, startOfDay } from "date-fns";
+import { formatInTimeZone, fromZonedTime, toZonedTime } from "date-fns-tz";
 import { ACTIVE_RESERVATION_STATUSES } from "@/domain/reservations/status";
 import type {
   AvailabilityBlock,
@@ -8,6 +8,7 @@ import type {
   ExistingReservation,
   TimeRange,
 } from "./types";
+import { resolveDurationMinutes } from "./rules";
 
 // Una mesa liberada (RELEASED) o completada deja de ocupar capacidad aunque
 // no haya terminado la duración prevista del servicio.
@@ -137,6 +138,43 @@ export function listAvailableTablesForSlot(
   );
 }
 
+/** Suma de cubiertos y nº de reservas activas que empiezan en [start, end). */
+export function getArrivalsInWindow(
+  start: Date,
+  end: Date,
+  reservations: ExistingReservation[],
+): { covers: number; count: number } {
+  let covers = 0;
+  let count = 0;
+  for (const reservation of reservations) {
+    if (!ACTIVE_STATUSES.has(reservation.status)) continue;
+    if (reservation.dateTime >= start && reservation.dateTime < end) {
+      covers += reservation.partySize;
+      count += 1;
+    }
+  }
+  return { covers, count };
+}
+
+/** Cubiertos activos del servicio en el día (las reservas ya vienen filtradas). */
+export function getServiceCovers(reservations: ExistingReservation[]): number {
+  return reservations
+    .filter((r) => ACTIVE_STATUSES.has(r.status))
+    .reduce((sum, r) => sum + r.partySize, 0);
+}
+
+/** Fecha local YYYY-MM-DD de un instante en la zona del local. */
+export function localDateString(date: Date, timezone: string): string {
+  return formatInTimeZone(date, timezone, "yyyy-MM-dd");
+}
+
+/**
+ * Último día reservable online (incluido) según la antelación máxima.
+ */
+export function maxBookableDate(now: Date, maxAdvanceDays: number, timezone: string): string {
+  return localDateString(addDays(now, maxAdvanceDays), timezone);
+}
+
 export function calculateSlots(input: AvailabilityInput): AvailabilitySlot[] {
   const {
     date,
@@ -147,45 +185,104 @@ export function calculateSlots(input: AvailabilityInput): AvailabilitySlot[] {
     blocks,
     tables,
     isClosed,
+    online,
   } = input;
 
   if (isClosed) return [];
   if (partySize > venue.maxPartySize || partySize < 1) return [];
 
+  if (online) {
+    if (online.maxOnlinePartySize !== null && partySize > online.maxOnlinePartySize) {
+      return [];
+    }
+    if (date > maxBookableDate(online.now, online.maxAdvanceDays, venue.timezone)) {
+      return [];
+    }
+    if (date < localDateString(online.now, venue.timezone)) return [];
+  }
+
   const dayOfWeek = toZonedTime(parseISO(`${date}T12:00:00`), venue.timezone).getDay();
-  const schedule = service.schedules.find(
+  const weekly = service.schedules.find(
     (s) => s.dayOfWeek === dayOfWeek && s.isActive,
   );
+  const schedule = input.scheduleOverride ?? weekly;
 
   if (!schedule) return [];
 
+  const durationMinutes = resolveDurationMinutes(
+    input.durationRules,
+    partySize,
+    service.durationMinutes,
+  );
+  const interval = service.slotIntervalMinutes || venue.slotIntervalMinutes;
+
   const openAt = parseTimeOnDate(date, schedule.openTime, venue.timezone);
-  const closeAt = parseTimeOnDate(date, schedule.closeTime, venue.timezone);
-  const lastSlotStart = addMinutes(closeAt, -service.durationMinutes);
+  let closeAt = parseTimeOnDate(date, schedule.closeTime, venue.timezone);
+  // Servicio que cruza medianoche (p. ej. 20:00–01:00).
+  if (closeAt <= openAt) closeAt = addDays(closeAt, 1);
+
+  let lastSlotStart = addMinutes(closeAt, -durationMinutes);
+  if (schedule.lastBookingTime) {
+    let last = parseTimeOnDate(date, schedule.lastBookingTime, venue.timezone);
+    if (last < openAt) last = addDays(last, 1);
+    // La última hora de reserva manda, pero nunca más allá del cierre.
+    lastSlotStart = last < closeAt ? last : closeAt;
+  }
+
+  const earliestOnline = online
+    ? addMinutes(online.now, online.minAdvanceMinutes)
+    : null;
+
+  const serviceCovers = getServiceCovers(existingReservations);
+  if (
+    online &&
+    service.maxCoversPerService != null &&
+    serviceCovers + partySize > service.maxCoversPerService
+  ) {
+    return [];
+  }
+
+  const candidateTables =
+    online && tables ? tables.filter((t) => t.onlineBookable !== false) : tables;
 
   const slots: AvailabilitySlot[] = [];
   let cursor = openAt;
 
   while (cursor <= lastSlotStart) {
-    const slotEnd = addMinutes(cursor, service.durationMinutes);
+    const slotEnd = addMinutes(cursor, durationMinutes);
     const checkEnd = addMinutes(slotEnd, venue.bufferMinutes);
+    const next = addMinutes(cursor, interval);
 
-    if (!isBlocked(cursor, checkEnd, blocks)) {
+    const tooSoon = earliestOnline !== null && cursor < earliestOnline;
+    let paced = false;
+    if (online && !tooSoon) {
+      const arrivals = getArrivalsInWindow(cursor, next, existingReservations);
+      paced =
+        (service.maxCoversPerSlot != null &&
+          arrivals.covers + partySize > service.maxCoversPerSlot) ||
+        (service.maxReservationsPerSlot != null &&
+          arrivals.count + 1 > service.maxReservationsPerSlot);
+    }
+
+    if (!tooSoon && !paced && !isBlocked(cursor, checkEnd, blocks)) {
       if (venue.capacityMode === "tables" && tables?.length) {
-        const tableIds = findAvailableTables(
-          cursor,
-          checkEnd,
-          partySize,
-          existingReservations,
-          tables,
-          venue.bufferMinutes,
-        );
+        const tableIds = candidateTables?.length
+          ? findAvailableTables(
+              cursor,
+              checkEnd,
+              partySize,
+              existingReservations,
+              candidateTables,
+              venue.bufferMinutes,
+            )
+          : null;
         if (tableIds) {
           slots.push({
             dateTime: cursor.toISOString(),
             serviceId: service.id,
             availableCapacity: partySize,
             tableIds,
+            durationMinutes,
           });
         }
       } else {
@@ -195,18 +292,21 @@ export function calculateSlots(input: AvailabilityInput): AvailabilitySlot[] {
           existingReservations,
           venue.bufferMinutes,
         );
-        const remaining = venue.totalCapacity - occupancy;
+        const capacity =
+          venue.totalCapacity - (online ? Math.max(0, online.walkInReservedCovers) : 0);
+        const remaining = capacity - occupancy;
         if (remaining >= partySize) {
           slots.push({
             dateTime: cursor.toISOString(),
             serviceId: service.id,
             availableCapacity: remaining,
+            durationMinutes,
           });
         }
       }
     }
 
-    cursor = addMinutes(cursor, venue.slotIntervalMinutes);
+    cursor = next;
   }
 
   return slots;
