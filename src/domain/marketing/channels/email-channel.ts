@@ -1,4 +1,5 @@
 import { Resend } from "resend";
+import { isPlaceholderEmail } from "@/domain/communications/rules";
 
 const resend = process.env.RESEND_API_KEY
   ? new Resend(process.env.RESEND_API_KEY)
@@ -9,6 +10,10 @@ export async function sendCampaignEmail(params: {
   subject: string;
   html: string;
 }): Promise<{ externalId?: string }> {
+  // Clientes de ejemplo (@demo.invalid) o ficticios: nunca se les envía nada.
+  if (isPlaceholderEmail(params.to)) {
+    return { externalId: `skipped-placeholder-${Date.now()}` };
+  }
   if (!resend || !process.env.EMAIL_FROM) {
     console.log("[Campaign Email]", params.to, params.subject);
     return { externalId: `dev-${Date.now()}` };

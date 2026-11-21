@@ -116,9 +116,13 @@ export function selectReconfirmationCandidates<T extends ReconfirmationCandidate
   });
 }
 
-/** Emails ficticios generados para reservas manuales o importadas (`*@*.local`). */
+/**
+ * Emails ficticios a los que nunca se envía nada: los generados para reservas
+ * manuales o importadas (`*@*.local`) y los dominios reservados (RFC 2606) que
+ * usan los datos de ejemplo del onboarding (`@demo.invalid`, `.test`, `.example`).
+ */
 export function isPlaceholderEmail(email: string): boolean {
-  return /\.local$/i.test(email.trim());
+  return /\.(local|invalid|test|example)$/i.test(email.trim());
 }
 
 /** El cliente puede reconfirmar si la reserva está confirmada y aún no ha pasado. */
