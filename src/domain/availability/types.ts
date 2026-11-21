@@ -6,6 +6,7 @@ export type TimeRange = {
 };
 
 export type ExistingReservation = {
+  id?: string;
   dateTime: Date;
   partySize: number;
   durationMinutes: number;

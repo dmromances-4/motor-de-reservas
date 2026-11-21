@@ -325,3 +325,50 @@ export function getDayBounds(date: string, timezone: string): TimeRange {
   const end = addMinutes(start, 24 * 60);
   return { start, end };
 }
+
+/**
+ * Reservas activas que usan alguna de `tableIds` y se solapan con `range`
+ * (ambos rangos incluyen el buffer de limpieza del local). Es la comprobación
+ * anti-overbooking por mesa que usan asignar/reasignar mesa y los walk-ins.
+ */
+export function findTableConflicts<R extends ExistingReservation>(
+  tableIds: string[],
+  range: TimeRange,
+  reservations: R[],
+  bufferMinutes: number,
+): R[] {
+  const wanted = new Set(tableIds);
+  return reservations.filter((reservation) => {
+    if (!ACTIVE_STATUSES.has(reservation.status)) return false;
+    if (!reservation.tableIds?.some((id) => wanted.has(id))) return false;
+    const other = getReservationRange(
+      reservation.dateTime,
+      reservation.durationMinutes,
+      bufferMinutes,
+    );
+    return rangesOverlap(range, other);
+  });
+}
+
+/**
+ * Minutos que se pueden ocupar esas mesas desde `from` sin pisar la siguiente
+ * reserva activa (descontando el buffer). `null` = nada más en el día.
+ */
+export function minutesUntilNextReservation(
+  tableIds: string[],
+  from: Date,
+  reservations: ExistingReservation[],
+  bufferMinutes: number,
+): number | null {
+  const wanted = new Set(tableIds);
+  let nextStart: number | null = null;
+  for (const reservation of reservations) {
+    if (!ACTIVE_STATUSES.has(reservation.status)) continue;
+    if (!reservation.tableIds?.some((id) => wanted.has(id))) continue;
+    const start = reservation.dateTime.getTime();
+    if (start < from.getTime()) continue;
+    if (nextStart === null || start < nextStart) nextStart = start;
+  }
+  if (nextStart === null) return null;
+  return Math.floor((nextStart - from.getTime()) / 60_000) - bufferMinutes;
+}
