@@ -31,6 +31,7 @@ function table(partial: Partial<LayoutTable> = {}): LayoutTable {
     shape: "square",
     minCapacity: 2,
     maxCapacity: 4,
+    onlineBookable: true,
     posX: 100,
     posY: 100,
     width: 70,

@@ -64,6 +64,8 @@ export type LayoutTable = {
   width: number;
   height: number;
   rotation: number;
+  /** false = guardada para walk-in/teléfono (config): no se ofrece online. */
+  onlineBookable: boolean;
 };
 
 export type LayoutElement = {
@@ -342,6 +344,7 @@ export const layoutTableSchema = z.object({
   width: finite.min(MIN_ITEM_SIZE).max(MAX_CANVAS.width),
   height: finite.min(MIN_ITEM_SIZE).max(MAX_CANVAS.height),
   rotation: z.number().int().min(0).max(359),
+  onlineBookable: z.boolean(),
 });
 
 export const layoutElementSchema = z.object({

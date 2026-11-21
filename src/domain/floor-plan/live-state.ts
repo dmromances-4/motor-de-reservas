@@ -108,3 +108,102 @@ export function formatDuration(minutes: number): string {
   const rest = m % 60;
   return rest === 0 ? `${h} h` : `${h} h ${rest} min`;
 }
+
+export type ServiceWindowInput = {
+  id: string;
+  schedules: Array<{
+    dayOfWeek: number;
+    openTime: string;
+    closeTime: string;
+    isActive: boolean;
+  }>;
+};
+
+/** Margen antes de la apertura en el que un turno ya se considera "en curso". */
+export const SERVICE_LEAD_MINUTES = 60;
+
+function minutesOf(hhmm: string): number {
+  const [h, m] = hhmm.split(":").map(Number);
+  return h * 60 + (m || 0);
+}
+
+/**
+ * Turno que toca en un instante (hora local del local, `localMinutes` desde
+ * medianoche, `dayOfWeek` 0 = domingo). Devuelve el turno en curso (con
+ * margen previo), si no el siguiente del día, si no el último que cerró.
+ * Soporta turnos que cruzan medianoche.
+ */
+export function pickServiceForInstant<S extends ServiceWindowInput>(
+  services: S[],
+  dayOfWeek: number,
+  localMinutes: number,
+): S | null {
+  type Window = { service: S; open: number; close: number };
+  const windows: Window[] = [];
+  const yesterday = (dayOfWeek + 6) % 7;
+  for (const service of services) {
+    for (const s of service.schedules) {
+      if (!s.isActive) continue;
+      const open = minutesOf(s.openTime);
+      let close = minutesOf(s.closeTime);
+      if (close <= open) close += 24 * 60;
+      if (s.dayOfWeek === dayOfWeek) windows.push({ service, open, close });
+      // Turno de ayer que sigue abierto pasada la medianoche.
+      if (s.dayOfWeek === yesterday && close > 24 * 60) {
+        windows.push({ service, open: open - 24 * 60, close: close - 24 * 60 });
+      }
+    }
+  }
+  if (windows.length === 0) return null;
+  const current = windows
+    .filter((w) => localMinutes >= w.open - SERVICE_LEAD_MINUTES && localMinutes < w.close)
+    .sort((a, b) => a.open - b.open)[0];
+  if (current) return current.service;
+  const upcoming = windows
+    .filter((w) => w.open > localMinutes)
+    .sort((a, b) => a.open - b.open)[0];
+  if (upcoming) return upcoming.service;
+  return windows.sort((a, b) => b.close - a.close)[0].service;
+}
+
+export type FloorStats = {
+  tables: number;
+  free: number;
+  reserved: number;
+  occupied: number;
+  blocked: number;
+  seatedCovers: number;
+  totalSeats: number;
+};
+
+export function summarizeFloor(
+  tables: Array<{
+    maxCapacity: number;
+    live: { state: LiveTableState; current?: { id: string; partySize: number; status: string } };
+  }>,
+): FloorStats {
+  const stats: FloorStats = {
+    tables: tables.length,
+    free: 0,
+    reserved: 0,
+    occupied: 0,
+    blocked: 0,
+    seatedCovers: 0,
+    totalSeats: 0,
+  };
+  const counted = new Set<string>();
+  for (const t of tables) {
+    stats.totalSeats += t.maxCapacity;
+    if (t.live.state === "FREE") stats.free += 1;
+    else if (t.live.state === "RESERVED") stats.reserved += 1;
+    else if (t.live.state === "OCCUPIED") stats.occupied += 1;
+    else stats.blocked += 1;
+    // Una reserva en varias mesas (combinación) cuenta sus cubiertos una vez.
+    const current = t.live.current;
+    if (current && current.status === "SEATED" && !counted.has(current.id)) {
+      counted.add(current.id);
+      stats.seatedCovers += current.partySize;
+    }
+  }
+  return stats;
+}

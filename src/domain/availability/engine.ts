@@ -413,3 +413,87 @@ export function minutesUntilNextReservation(
   if (nextStart === null) return null;
   return Math.floor((nextStart - from.getTime()) / 60_000) - bufferMinutes;
 }
+
+export type TableAssignmentError =
+  | "NO_TABLES"
+  | "INVALID_TABLES"
+  | "TABLE_BLOCKED"
+  | "CAPACITY_TOO_LOW"
+  | "TABLE_CONFLICT";
+
+/**
+ * Valida asignar (o reasignar) mesas a una reserva del equipo: las mesas
+ * existen en el local, ninguna está bloqueada, caben los comensales (si las
+ * mesas forman una combinación, manda su capacidad conjunta) y ninguna otra
+ * reserva activa las ocupa en el rango (con buffer). `reservations` no debe
+ * incluir la propia reserva.
+ */
+export function checkTableAssignment<R extends ExistingReservation>(params: {
+  requestedIds: string[];
+  tables: Array<{ id: string; maxCapacity: number; status: string }>;
+  partySize: number;
+  range: TimeRange;
+  reservations: R[];
+  bufferMinutes: number;
+  combinations?: TableCombinationInfo[];
+}): { ok: true } | { ok: false; error: TableAssignmentError; conflicts?: R[] } {
+  const ids = [...new Set(params.requestedIds)];
+  if (ids.length === 0) return { ok: false, error: "NO_TABLES" };
+  const byId = new Map(params.tables.map((t) => [t.id, t]));
+  const selected = ids.map((id) => byId.get(id));
+  if (selected.some((t) => t === undefined)) return { ok: false, error: "INVALID_TABLES" };
+  const tables = selected as Array<{ id: string; maxCapacity: number; status: string }>;
+  if (tables.some((t) => t.status === "BLOCKED")) return { ok: false, error: "TABLE_BLOCKED" };
+
+  const wanted = new Set(ids);
+  const combo = params.combinations?.find(
+    (c) => c.tableIds.length === wanted.size && c.tableIds.every((id) => wanted.has(id)),
+  );
+  const capacity = combo ? combo.maxCapacity : tables.reduce((s, t) => s + t.maxCapacity, 0);
+  if (capacity < params.partySize) return { ok: false, error: "CAPACITY_TOO_LOW" };
+
+  const conflicts = findTableConflicts(ids, params.range, params.reservations, params.bufferMinutes);
+  if (conflicts.length > 0) return { ok: false, error: "TABLE_CONFLICT", conflicts };
+  return { ok: true };
+}
+
+/** Estancia mínima para sentar a alguien sin reserva antes de la siguiente. */
+export const MIN_WALK_IN_MINUTES = 30;
+
+/**
+ * Cuánto puede quedarse un walk-in en esas mesas desde `now`. Si hay alguien
+ * ya en la mesa (reserva que empezó antes) no se puede; si la siguiente
+ * reserva llega antes de la duración normal, la estancia se acorta (nunca
+ * por debajo de `minMinutes`).
+ */
+export function planWalkInStay(params: {
+  tableIds: string[];
+  now: Date;
+  desiredMinutes: number;
+  reservations: ExistingReservation[];
+  bufferMinutes: number;
+  minMinutes?: number;
+}):
+  | { ok: true; durationMinutes: number; shortened: boolean }
+  | { ok: false; error: "TABLE_CONFLICT" | "NOT_ENOUGH_TIME" } {
+  const min = params.minMinutes ?? MIN_WALK_IN_MINUTES;
+  const range = getReservationRange(params.now, params.desiredMinutes, params.bufferMinutes);
+  const conflicts = findTableConflicts(params.tableIds, range, params.reservations, params.bufferMinutes);
+  if (conflicts.some((r) => r.dateTime.getTime() <= params.now.getTime())) {
+    return { ok: false, error: "TABLE_CONFLICT" };
+  }
+  if (conflicts.length === 0) {
+    return { ok: true, durationMinutes: params.desiredMinutes, shortened: false };
+  }
+  const available = minutesUntilNextReservation(
+    params.tableIds,
+    params.now,
+    params.reservations,
+    params.bufferMinutes,
+  );
+  if (available === null || available >= params.desiredMinutes) {
+    return { ok: true, durationMinutes: params.desiredMinutes, shortened: false };
+  }
+  if (available < min) return { ok: false, error: "NOT_ENOUGH_TIME" };
+  return { ok: true, durationMinutes: available, shortened: true };
+}
