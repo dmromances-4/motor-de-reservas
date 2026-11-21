@@ -293,3 +293,51 @@ export async function processReconfirmationRequests(now: Date = new Date()) {
 
   return { venues: settings.length, candidates: candidates.length, sent };
 }
+
+/**
+ * Emails de cuenta (recuperar contraseña, invitaciones de equipo). No se
+ * registran en NotificationLog (no pertenecen a una reserva).
+ *
+ * Sin RESEND_API_KEY no se envían: en desarrollo se escribe el email completo
+ * en consola (incluido el enlace, para poder probar el flujo). En producción
+ * solo se escribe el enlace si AUTH_LOG_EMAIL_LINKS=1, porque da acceso a la
+ * cuenta y no debería quedar en los logs.
+ */
+export async function sendAccountEmail(params: {
+  kind: "PASSWORD_RESET" | "TEAM_INVITATION";
+  to: string;
+  subject: string;
+  html: string;
+  text: string;
+  /** Enlace de acción (se muestra en consola en desarrollo). */
+  link: string;
+}): Promise<{ sent: boolean }> {
+  if (resend && process.env.EMAIL_FROM) {
+    const result = await resend.emails.send({
+      from: process.env.EMAIL_FROM,
+      to: params.to,
+      subject: params.subject,
+      html: params.html,
+      text: params.text,
+    });
+    if (result.error) {
+      console.error(`[EMAIL ${params.kind}] error de Resend: ${result.error.message}`);
+      return { sent: false };
+    }
+    return { sent: true };
+  }
+
+  const showLink =
+    process.env.NODE_ENV !== "production" ||
+    process.env.AUTH_LOG_EMAIL_LINKS === "1";
+  if (showLink) {
+    console.log(
+      `[EMAIL ${params.kind}] (sin RESEND_API_KEY, no se envía) To: ${params.to}\nSubject: ${params.subject}\nEnlace: ${params.link}\n${params.text}`,
+    );
+  } else {
+    console.warn(
+      `[EMAIL ${params.kind}] no enviado: falta RESEND_API_KEY/EMAIL_FROM (enlace omitido del log; AUTH_LOG_EMAIL_LINKS=1 para mostrarlo)`,
+    );
+  }
+  return { sent: false };
+}

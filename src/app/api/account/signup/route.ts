@@ -2,31 +2,53 @@ import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { dinerSignupSchema } from "@/lib/validations";
+import { rateLimit } from "@/lib/rate-limit";
+import { clientIpFromHeaders } from "@/lib/security-log";
+import { passwordPolicyError } from "@/domain/auth/password-policy";
+import { findUserByEmail } from "@/domain/auth/session-user";
+import { normalizeEmail } from "@/domain/auth/tokens";
 import {
   awardSignupBonus,
   processReferral,
 } from "@/domain/marketplace/loyalty-service";
 
 export async function POST(request: NextRequest) {
-  const body = await request.json();
+  const ip = clientIpFromHeaders(request.headers);
+  if (!rateLimit(`signup:diner:${ip}`, 10, 60 * 60 * 1000).success) {
+    return NextResponse.json(
+      { error: "Demasiados registros desde esta conexión. Inténtalo más tarde." },
+      { status: 429 },
+    );
+  }
+  const body = await request.json().catch(() => null);
   const parsed = dinerSignupSchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
+    return NextResponse.json(
+      { error: "Revisa los datos: nombre (mín. 2 caracteres), email válido y contraseña." },
+      { status: 400 },
+    );
   }
+  const policyError = passwordPolicyError(parsed.data.password);
+  if (policyError) return NextResponse.json({ error: policyError }, { status: 400 });
 
-  const existing = await prisma.user.findUnique({
-    where: { email: parsed.data.email },
-  });
+  const email = normalizeEmail(parsed.data.email);
+  const existing = await findUserByEmail(email);
   if (existing) {
-    return NextResponse.json({ error: "Email already registered" }, { status: 409 });
+    return NextResponse.json(
+      {
+        error:
+          "Ya existe una cuenta con ese email. Inicia sesión (o usa \"¿Has olvidado tu contraseña?\").",
+      },
+      { status: 409 },
+    );
   }
 
   const passwordHash = await bcrypt.hash(parsed.data.password, 10);
-  const referralCode = `REF-${parsed.data.email.split("@")[0].slice(0, 6).toUpperCase()}${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+  const referralCode = `REF-${email.split("@")[0].slice(0, 6).toUpperCase()}${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
 
   const user = await prisma.user.create({
     data: {
-      email: parsed.data.email,
+      email,
       name: parsed.data.name,
       passwordHash,
       accountType: "DINER",

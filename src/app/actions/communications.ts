@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireVenueAccess } from "@/lib/auth";
+import { requireSettingsEditor } from "@/lib/settings-access";
 import { TEMPLATE_TYPES } from "@/domain/communications/catalog";
 import { DEFAULT_COMMUNICATION_SETTINGS } from "@/domain/communications/rules";
 
@@ -67,7 +68,7 @@ export async function saveEmailTemplate(
     return { ok: false, error: parsed.error.issues.map((i) => i.message).join(". ") };
   }
   const { venueId, type, ...data } = parsed.data;
-  await requireVenueAccess(venueId);
+  await requireSettingsEditor(venueId);
 
   const values = {
     enabled: data.enabled,
@@ -92,7 +93,7 @@ export async function saveCommunicationSettings(
     return { ok: false, error: parsed.error.issues.map((i) => i.message).join(". ") };
   }
   const { venueId, ...data } = parsed.data;
-  await requireVenueAccess(venueId);
+  await requireSettingsEditor(venueId);
 
   await prisma.venueCommunicationSettings.upsert({
     where: { venueId },

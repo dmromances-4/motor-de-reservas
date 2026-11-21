@@ -59,8 +59,19 @@ export async function POST(request: NextRequest) {
 
   try {
     const session = await auth();
+    // Solo el equipo del local puede crear reservas de teléfono/walk-in (que
+    // no pasan por las reglas online ni por la garantía).
+    const isStaffSource = parsed.data.source === "PHONE" || parsed.data.source === "WALK_IN";
+    const isVenueStaff =
+      session?.user?.isSuperAdmin ||
+      session?.user?.memberships?.some((m) => m.venueSlug === parsed.data.slug);
+    const source = isStaffSource && !isVenueStaff ? "WIDGET" : parsed.data.source;
+    if ((source === "WIDGET" || source === "MARKETPLACE") && !isVenueStaff && !parsed.data.privacyAccepted) {
+      return NextResponse.json({ error: "PRIVACY_REQUIRED" }, { status: 400 });
+    }
     const reservation = await createReservation({
       ...parsed.data,
+      source,
       dinerUserId:
         session?.user?.accountType === "DINER" ? session.user.id : undefined,
     });
@@ -79,6 +90,10 @@ export async function POST(request: NextRequest) {
     const status =
       message === "SLOT_UNAVAILABLE"
         ? 409
+        : message === "GUARANTEE_REQUIRED"
+          ? 402
+          : message === "PHONE_REQUIRED"
+            ? 400
         : message === "VENUE_NOT_FOUND"
           ? 404
           : 500;

@@ -2,10 +2,14 @@ import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import Link from "next/link";
+import { AccountSecurity } from "@/components/auth/account-security";
 
-export default async function AccountPage() {
+type SearchParams = Promise<Record<string, string | string[] | undefined>>;
+
+export default async function AccountPage({ searchParams }: { searchParams: SearchParams }) {
   const session = await auth();
   if (!session?.user) redirect("/account/login");
+  const google = (await searchParams).google;
 
   return (
     <div className="space-y-6">
@@ -42,6 +46,14 @@ export default async function AccountPage() {
             </Link>
           </CardContent>
         </Card>
+      </div>
+      <div id="seguridad" className="scroll-mt-6">
+        <h2 className="mb-3 text-lg font-semibold">Acceso y seguridad</h2>
+        <AccountSecurity
+          userId={session.user.id}
+          returnPath="/account"
+          googleFlash={Array.isArray(google) ? google[0] : google}
+        />
       </div>
     </div>
   );

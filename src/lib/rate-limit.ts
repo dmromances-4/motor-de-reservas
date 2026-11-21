@@ -30,3 +30,22 @@ export function agentRateLimit(
 ) {
   return rateLimit(`agent:${venueId}:${channel}`, limit, windowMs);
 }
+
+/** Olvida el contador de una clave (p. ej. tras un login correcto). */
+export function resetRateLimit(key: string) {
+  hits.delete(key);
+}
+
+/**
+ * Comprueba varias claves a la vez (p. ej. IP y email) y consume un intento en
+ * cada una. Falla si cualquiera supera su límite.
+ */
+export function rateLimitAll(
+  rules: Array<{ key: string; limit: number; windowMs: number }>,
+): { success: boolean } {
+  let success = true;
+  for (const rule of rules) {
+    if (!rateLimit(rule.key, rule.limit, rule.windowMs).success) success = false;
+  }
+  return { success };
+}

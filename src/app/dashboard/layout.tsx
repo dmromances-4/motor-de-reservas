@@ -5,6 +5,7 @@ import { DashboardSidebar } from "@/components/dashboard/sidebar";
 import { Button } from "@/components/ui/button";
 import { PushNotificationsButton } from "@/components/dashboard/push-notifications-button";
 import { getVapidPublicKey } from "@/domain/push/config";
+import { GuestQuickSearch } from "@/components/dashboard/guests/guest-quick-search";
 
 export default async function DashboardLayout({
   children,
@@ -25,7 +26,7 @@ export default async function DashboardLayout({
   return (
     <div className="flex min-h-screen" style={{ backgroundColor: "var(--bg)" }}>
       <DashboardSidebar />
-      <div className="flex flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col">
         <header
           className="sticky top-0 z-10 flex items-center justify-between px-8 py-4"
           style={{
@@ -61,6 +62,7 @@ export default async function DashboardLayout({
             </div>
           </div>
           <div className="flex items-center gap-2">
+            {(membership || session.user.isSuperAdmin) && <GuestQuickSearch />}
             {(membership || session.user.isSuperAdmin) && (
               <PushNotificationsButton publicKey={getVapidPublicKey()} />
             )}
@@ -71,6 +73,9 @@ export default async function DashboardLayout({
                 </Link>
               </Button>
             )}
+            <Button asChild size="sm" variant="ghost">
+              <Link href="/dashboard/account">Mi cuenta</Link>
+            </Button>
             <form
               action={async () => {
                 "use server";

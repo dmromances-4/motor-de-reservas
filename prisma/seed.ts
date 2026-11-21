@@ -8,6 +8,8 @@ import {
   type GuideVenueSeed,
 } from "./data/europe-guides-venues";
 import { coordsForCity } from "./data/city-coordinates";
+import { seedFloorPlan } from "./seed-floor-plan";
+import { seedCrm, syncCrm } from "./seed-crm";
 import type {
   AverageTicketRange,
   DressCode,
@@ -253,6 +255,16 @@ async function main() {
     },
   });
 
+  await prisma.user.create({
+    data: {
+      email: "host@demo.com",
+      name: "Sala Demo",
+      passwordHash,
+      accountType: "STAFF",
+      memberships: { create: { venueId: demoVenue.id, role: "HOST" } },
+    },
+  });
+
   const diner = await prisma.user.create({
     data: {
       email: "diner@demo.com",
@@ -367,46 +379,6 @@ async function main() {
     await setupVenueServices(created.id);
   }
 
-  const zone = await prisma.zone.create({
-    data: {
-      venueId: demoVenue.id,
-      name: "Salón",
-      layoutWidth: 640,
-      layoutHeight: 400,
-      tables: {
-        create: [
-          {
-            name: "Mesa 1",
-            minCapacity: 2,
-            maxCapacity: 4,
-            posX: 40,
-            posY: 40,
-            width: 80,
-            height: 60,
-          },
-          {
-            name: "Mesa 2",
-            minCapacity: 2,
-            maxCapacity: 4,
-            posX: 160,
-            posY: 40,
-            width: 80,
-            height: 60,
-          },
-          {
-            name: "Mesa 3",
-            minCapacity: 4,
-            maxCapacity: 6,
-            posX: 280,
-            posY: 40,
-            width: 100,
-            height: 70,
-          },
-        ],
-      },
-    },
-  });
-
   const guests = await Promise.all(
     [
       {
@@ -454,18 +426,33 @@ async function main() {
     ),
   );
 
-  const vipTag = await prisma.guestTag.create({
-    data: { venueId: demoVenue.id, name: "vip", color: "#8b5cf6" },
+  const floor = await seedFloorPlan(prisma, {
+    venueId: demoVenue.id,
+    // Comida hasta las 17:00 (hora de Madrid); después, cena.
+    serviceFor: (date) =>
+      Number(
+        new Intl.DateTimeFormat("es-ES", { hour: "2-digit", hour12: false, timeZone: "Europe/Madrid" }).format(date),
+      ) < 17
+        ? comida.id
+        : cena.id,
+    guestIds: guests.map((g) => g.id),
   });
-  await prisma.guestTagAssignment.createMany({
-    data: guests.slice(0, 2).map((g) => ({ guestId: g.id, tagId: vipTag.id })),
+
+  // CRM: historial, preferencias, duplicados y etiquetas automáticas (la etiqueta
+  // VIP ahora es automática; ver prisma/seed-crm.ts).
+  const crm = await seedCrm(prisma, {
+    venueId: demoVenue.id,
+    ownerId: owner.id,
+    comidaId: comida.id,
+    cenaId: cena.id,
+    floorGuestIds: guests.map((g) => g.id),
   });
 
   await prisma.guestSegment.create({
     data: {
       venueId: demoVenue.id,
       name: "VIP",
-      filters: { tags: ["vip"], minVisits: 1, hasEmail: true },
+      filters: { tags: ["VIP"], hasEmail: true },
     },
   });
 
@@ -610,6 +597,8 @@ async function main() {
     ],
   });
 
+  const crmSync = await syncCrm(demoVenue.id);
+
   console.log("Seed completado:");
   console.log(`  Staff: owner@demo.com / demo1234`);
   console.log(`  Comensal: diner@demo.com / demo1234`);
@@ -620,7 +609,9 @@ async function main() {
   console.log(`  Owner ID: ${owner.id}`);
   console.log(`  Diner ID: ${diner.id}`);
   console.log(`  Comida service: ${comida.id}`);
-  console.log(`  Zona: ${zone.name}`);
+  console.log(`  Plano: ${floor.zones.map((z) => z.name).join(" + ")} (${floor.tables} mesas)`);
+  console.log(`  Sala (rol HOST): host@demo.com / demo1234`);
+  console.log(`  CRM: ${crm.guests} clientes con historial, ${crmSync.tagsAdded} etiquetas automáticas`);
 
   await prisma.reward.createMany({
     data: [

@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Wordmark } from "@/components/ui/wordmark";
+import { GoogleSignInButton } from "@/components/auth/google-button";
 
 export default function SignupPage() {
   const router = useRouter();
@@ -74,7 +75,16 @@ export default function SignupPage() {
             Empieza a recibir reservas directas hoy.
           </p>
 
-          <form onSubmit={onSubmit} className="mt-6 space-y-4">
+          {/*
+            ENGANCHE onboarding (feat/v2-onboarding): "Continuar con Google" crea
+            un usuario STAFF sin local y vuelve a /dashboard (sin membresías →
+            ahí debe arrancar el asistente de alta). Lo decide
+            resolveGoogleSignIn en src/domain/auth/google-signin.ts.
+          */}
+          <div className="mt-6">
+            <GoogleSignInButton zone="staff" callbackUrl="/dashboard" label="Registrarme con Google" />
+          </div>
+          <form onSubmit={onSubmit} className="mt-4 space-y-4">
             {error && <p className="text-sm text-red-600">{error}</p>}
             <div className="space-y-1.5">
               <Label htmlFor="name">Tu nombre</Label>

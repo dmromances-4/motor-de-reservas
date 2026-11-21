@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CheckCheck } from "lucide-react";
+import { CheckCheck, Sparkles } from "lucide-react";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -10,7 +10,17 @@ import { formatDate, formatTime } from "@/lib/utils";
 import { STATUS_LABELS, statusBadgeVariant } from "@/lib/venue-context";
 import { NoVenue } from "@/components/dashboard/no-venue";
 
-type Props = { searchParams: Promise<{ date?: string }> };
+type Props = { searchParams: Promise<{ date?: string; view?: string }> };
+
+const SOURCE_LABELS: Record<string, string> = {
+  WIDGET: "Widget web",
+  MARKETPLACE: "Marketplace",
+  PHONE: "Teléfono",
+  WALK_IN: "Walk-in",
+};
+
+/** Reservas creadas en las últimas horas: "recién entradas". */
+const RECENT_HOURS = 48;
 
 export default async function ReservationsPage({ searchParams }: Props) {
   const session = await auth();
@@ -21,7 +31,8 @@ export default async function ReservationsPage({ searchParams }: Props) {
     return <NoVenue />;
   }
 
-  const { date } = await searchParams;
+  const { date, view } = await searchParams;
+  const upcoming = view === "upcoming";
   const selectedDate =
     date ?? new Date().toISOString().slice(0, 10);
 
@@ -32,14 +43,35 @@ export default async function ReservationsPage({ searchParams }: Props) {
     where: { id: venueId },
   });
 
-  const reservations = await prisma.reservation.findMany({
-    where: {
-      venueId,
-      dateTime: { gte: start, lte: end },
-    },
-    include: { guest: true, service: true },
-    orderBy: { dateTime: "asc" },
-  });
+  const now = new Date();
+  const [reservations, recent] = await Promise.all([
+    prisma.reservation.findMany({
+      where: {
+        venueId,
+        dateTime: upcoming ? { gte: now } : { gte: start, lte: end },
+      },
+      include: { guest: true, service: true },
+      orderBy: { dateTime: "asc" },
+      take: upcoming ? 200 : undefined,
+    }),
+    prisma.reservation.findMany({
+      where: { venueId, createdAt: { gte: new Date(now.getTime() - RECENT_HOURS * 3600_000) } },
+      include: { guest: true },
+      orderBy: { createdAt: "desc" },
+      take: 8,
+    }),
+  ]);
+  const tz = venue?.timezone ?? "Europe/Madrid";
+  const dayKey = (d: Date) => d.toLocaleDateString("sv-SE", { timeZone: tz });
+  const byDay = new Map<string, typeof reservations>();
+  for (const r of reservations) {
+    const k = dayKey(r.dateTime);
+    byDay.set(k, [...(byDay.get(k) ?? []), r]);
+  }
+  const tabCls = (active: boolean) =>
+    `inline-flex h-10 items-center rounded-md px-4 text-sm font-medium ${
+      active ? "bg-zinc-900 text-white" : "border border-zinc-300 text-zinc-700 hover:bg-zinc-50"
+    }`;
 
   return (
     <div className="space-y-6">
@@ -47,9 +79,16 @@ export default async function ReservationsPage({ searchParams }: Props) {
         <div>
           <h2 className="text-2xl font-bold">Reservas</h2>
           <p className="text-zinc-500">
-            {formatDate(start, venue?.timezone ?? "Europe/Madrid")}
+            {upcoming ? "Todas las próximas reservas" : formatDate(start, venue?.timezone ?? "Europe/Madrid")}
           </p>
         </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link href="/dashboard/reservations" className={tabCls(!upcoming && !date)}>
+            Hoy
+          </Link>
+          <Link href="/dashboard/reservations?view=upcoming" className={tabCls(upcoming)}>
+            Próximas
+          </Link>
         <form method="get" className="flex items-center gap-2">
           <input
             type="date"
@@ -64,18 +103,72 @@ export default async function ReservationsPage({ searchParams }: Props) {
             Filtrar
           </button>
         </form>
+        </div>
       </div>
+
+      {recent.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Sparkles className="h-4 w-4 text-amber-500" aria-hidden />
+              Recién entradas
+              <span className="text-sm font-normal text-zinc-500">· últimas {RECENT_HOURS} h, para cualquier fecha</span>
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="divide-y divide-zinc-100">
+              {recent.map((r) => (
+                <Link
+                  key={r.id}
+                  href={`/dashboard/reservations/${r.id}`}
+                  className="flex flex-wrap items-center justify-between gap-2 py-3 hover:bg-zinc-50"
+                >
+                  <div className="min-w-0">
+                    <p className="font-medium">
+                      {r.guest.firstName} {r.guest.lastName ?? ""}
+                      <span className="ml-2 text-sm font-normal text-zinc-500">
+                        {r.partySize} pax · {SOURCE_LABELS[r.source] ?? r.source}
+                      </span>
+                    </p>
+                    <p className="text-sm text-zinc-500">
+                      Para el <span className="font-medium text-zinc-700">{formatDate(r.dateTime, tz)}</span> a las{" "}
+                      {formatTime(r.dateTime, tz)} · entró{" "}
+                      {r.createdAt.toLocaleString("es-ES", { timeZone: tz, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
+                    </p>
+                  </div>
+                  <Badge variant={statusBadgeVariant(r.status)}>{STATUS_LABELS[r.status] ?? r.status}</Badge>
+                </Link>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       <Card>
         <CardHeader>
-          <CardTitle>{reservations.length} reservas</CardTitle>
+          <CardTitle>
+            {reservations.length} reservas{upcoming ? " próximas" : ""}
+          </CardTitle>
         </CardHeader>
         <CardContent>
           {reservations.length === 0 ? (
-            <p className="text-sm text-zinc-500">No hay reservas este día.</p>
+            <p className="text-sm text-zinc-500">
+              {upcoming ? "No hay reservas próximas." : "No hay reservas este día."}{" "}
+              {!upcoming && (
+                <Link href="/dashboard/reservations?view=upcoming" className="font-medium text-zinc-900 underline">
+                  Ver todas las próximas
+                </Link>
+              )}
+            </p>
           ) : (
             <div className="divide-y divide-zinc-100">
-              {reservations.map((r) => (
+              {[...byDay.entries()].flatMap(([day, list]) => [
+                upcoming ? (
+                  <p key={`h-${day}`} className="bg-zinc-50 px-2 py-1.5 text-xs font-semibold uppercase tracking-wide text-zinc-500">
+                    {formatDate(list[0].dateTime, tz)} · {list.length} reservas · {list.reduce((n, x) => n + x.partySize, 0)} pax
+                  </p>
+                ) : null,
+                ...list.map((r) => (
                 <Link
                   key={r.id}
                   href={`/dashboard/reservations/${r.id}`}
@@ -105,7 +198,8 @@ export default async function ReservationsPage({ searchParams }: Props) {
                     </Badge>
                   </div>
                 </Link>
-              ))}
+                )),
+              ])}
             </div>
           )}
         </CardContent>

@@ -10,13 +10,19 @@ import {
 } from "@/components/dashboard/status-legend";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { ServiceOccupancy } from "@/domain/reservations/occupancy";
-import { isActiveStatus } from "@/domain/reservations/status";
+import type { LiveFloor } from "@/domain/floor-plan/floor-plan-service";
 import { cn } from "@/lib/utils";
+import Link from "next/link";
+import { GuestAlertChips } from "@/components/dashboard/guests/guest-alerts";
+import type { GuestAlert } from "@/domain/crm/preferences";
 
 type ReservationRow = {
   id: string;
   partySize: number;
   guestName: string;
+  /** Ficha del cliente y avisos de preferencias/alergias (CRM). */
+  guestId?: string;
+  guestAlerts?: GuestAlert[];
   serviceId: string;
   serviceName: string;
   timeLabel: string;
@@ -116,12 +122,17 @@ export function HostViewTabs({
   reservations,
   occupancy = [],
   staff = [],
+  liveFloor,
+  canEditFloor = false,
 }: {
   venueId: string;
-  venueSlug?: string;
+  venueSlug: string;
   reservations: ReservationRow[];
   occupancy?: ServiceOccupancy[];
   staff?: StaffOption[];
+  /** Foto inicial del mapa en vivo (se refresca sola en el cliente). */
+  liveFloor: LiveFloor | null;
+  canEditFloor?: boolean;
 }) {
   const [tab, setTab] = useState<"timeline" | "map">("timeline");
   const [serviceFilter, setServiceFilter] = useState<string | null>(null);
@@ -187,18 +198,16 @@ export function HostViewTabs({
       <StatusLegend counts={counts} />
 
       {tab === "map" ? (
-        <HostFloorMap
-          venueId={venueId}
-          venueSlug={venueSlug}
-          reservations={visible
-            .filter((r) => r.tableNames.length === 0 && isActiveStatus(r.status))
-            .map((r) => ({
-              id: r.id,
-              guestName: r.guestName,
-              partySize: r.partySize,
-              timeLabel: r.timeLabel,
-            }))}
-        />
+        liveFloor ? (
+          <HostFloorMap
+            venueId={venueId}
+            venueSlug={venueSlug}
+            initial={liveFloor}
+            canEdit={canEditFloor}
+          />
+        ) : (
+          <p className="text-sm text-[var(--muted)]">No se ha podido cargar el plano.</p>
+        )
       ) : (
         <Card>
           <CardHeader>
@@ -218,8 +227,18 @@ export function HostViewTabs({
                 >
                   <div className="space-y-1">
                     <p className="font-semibold">
-                      {r.timeLabel} — {r.guestName}
+                      {r.timeLabel} —{" "}
+                      {r.guestId ? (
+                        <Link href={`/dashboard/guests/${r.guestId}`} className="hover:underline">
+                          {r.guestName}
+                        </Link>
+                      ) : (
+                        r.guestName
+                      )}
                     </p>
+                    {r.guestAlerts && r.guestAlerts.length > 0 && (
+                      <GuestAlertChips alerts={r.guestAlerts} compact max={4} />
+                    )}
                     <p className="text-sm text-zinc-500">
                       {r.partySize} pax · {r.serviceName}
                       {r.tableNames.length > 0 && ` · Mesa ${r.tableNames.join(", ")}`}
