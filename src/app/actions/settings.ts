@@ -11,23 +11,19 @@ import {
   deleteAvailabilityBlock,
   deleteException,
   deleteService,
-  firstIssue,
   listCalendarEntries,
   reorderServices,
   saveWeeklySchedule,
   updateException,
   updateService,
-  type BlockInput,
-  type ExceptionInput,
-  type ScheduleDayInput,
-  type ServiceInput,
-} from "@/domain/venue/schedules";
+} from "@/domain/venue/schedules-db";
+import type { BlockInput, ExceptionInput, ScheduleDayInput, ServiceInput } from "@/domain/venue/schedules";
+import { firstIssue } from "@/domain/venue/schedules";
 import {
   updateAvailabilityRules,
   updatePolicies,
-  type AvailabilityRulesInput,
-  type PoliciesInput,
-} from "@/domain/venue/booking-rules";
+} from "@/domain/venue/booking-rules-db";
+import type { AvailabilityRulesInput, PoliciesInput } from "@/domain/venue/booking-rules";
 import { profileErrorMessage, updateVenueProfile, type VenueProfileInput } from "@/domain/venue/profile";
 import { saveWidgetConfig } from "@/domain/widget/service";
 import type { WidgetSettingsInput } from "@/domain/widget/config";
