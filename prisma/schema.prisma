@@ -141,7 +141,13 @@ model User {
   id                  String               @id @default(cuid())
   email               String               @unique
   name                String
-  passwordHash        String
+  /// Null para cuentas creadas solo con Google (sin contraseña local).
+  passwordHash        String?
+  /// Momento en que se verificó el email (p. ej. al entrar con Google o aceptar una invitación).
+  emailVerified       DateTime?
+  image               String?
+  /// Último cambio de contraseña: invalida las sesiones (JWT) emitidas antes.
+  passwordChangedAt   DateTime?
   accountType         AccountType          @default(STAFF)
   loyaltyPoints       Int                  @default(0)
   referralCode        String?              @unique
@@ -160,6 +166,9 @@ model User {
   servedReservations  Reservation[]        @relation("ServedReservations")
   pushSubscriptions   PushSubscription[]
   pushPreferences     PushPreference[]
+  accounts            Account[]
+  passwordResetTokens PasswordResetToken[]
+  invitationsSent     VenueInvitation[]    @relation("InvitationsSent")
 }
 
 model Organization {
@@ -257,6 +266,7 @@ model Venue {
   updatedAt                DateTime            @updatedAt
   organization             Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   memberships              Membership[]
+  invitations              VenueInvitation[]
   services                 Service[]
   zones                    Zone[]
   guests                   Guest[]
@@ -1089,4 +1099,58 @@ model VenueWidgetSettings {
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
   venue           Venue    @relation(fields: [venueId], references: [id], onDelete: Cascade)
+}
+
+/// Cuentas OAuth vinculadas a un usuario (hoy solo Google). Equivalente al
+/// modelo Account de Auth.js, gestionado a mano porque usamos sesiones JWT
+/// sin adaptador.
+model Account {
+  id                String   @id @default(cuid())
+  userId            String
+  /// "oauth" | "oidc"
+  type              String
+  provider          String
+  providerAccountId String
+  /// Email que devolvió el proveedor al vincular (puede no coincidir con User.email).
+  email             String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@unique([userId, provider])
+  @@index([userId])
+}
+
+/// Token de un solo uso para restablecer la contraseña. Solo se guarda el hash SHA-256.
+model PasswordResetToken {
+  id          String    @id @default(cuid())
+  userId      String
+  tokenHash   String    @unique
+  expiresAt   DateTime
+  usedAt      DateTime?
+  requestedIp String?
+  createdAt   DateTime  @default(now())
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+/// Invitación de equipo a un local. Solo se guarda el hash SHA-256 del token.
+model VenueInvitation {
+  id          String    @id @default(cuid())
+  venueId     String
+  email       String
+  role        UserRole  @default(HOST)
+  tokenHash   String    @unique
+  invitedById String?
+  expiresAt   DateTime
+  acceptedAt  DateTime?
+  revokedAt   DateTime?
+  createdAt   DateTime  @default(now())
+  venue       Venue     @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  invitedBy   User?     @relation("InvitationsSent", fields: [invitedById], references: [id], onDelete: SetNull)
+
+  @@index([venueId])
+  @@index([email])
 }

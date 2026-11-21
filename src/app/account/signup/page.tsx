@@ -2,19 +2,24 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import { signIn } from "next-auth/react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { GoogleSignInButton } from "@/components/auth/google-button";
+import { PasswordField } from "@/components/auth/password-field";
+import { FormAlert } from "@/components/auth/form-alert";
+import { isPasswordAcceptable } from "@/domain/auth/password-policy";
 
-export default function AccountSignupPage() {
+function AccountSignupForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const referralFromUrl = searchParams.get("ref") ?? "";
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [password, setPassword] = useState("");
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -35,8 +40,8 @@ export default function AccountSignupPage() {
     });
 
     if (!res.ok) {
-      const data = await res.json();
-      setError(data.error ?? "Error al registrarse");
+      const data = await res.json().catch(() => ({}));
+      setError(typeof data.error === "string" ? data.error : "Revisa los datos del formulario.");
       setLoading(false);
       return;
     }
@@ -52,38 +57,48 @@ export default function AccountSignupPage() {
   }
 
   return (
+    <div className="space-y-5">
+      {error && <FormAlert tone="error">{error}</FormAlert>}
+      <GoogleSignInButton zone="diner" callbackUrl="/account" label="Registrarme con Google" />
+      <form onSubmit={onSubmit} className="space-y-4">
+        <div className="space-y-1.5">
+          <Label htmlFor="name">Nombre</Label>
+          <Input id="name" name="name" autoComplete="name" required minLength={2} />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="email">Email</Label>
+          <Input id="email" name="email" type="email" autoComplete="email" required />
+        </div>
+        <PasswordField
+          name="password"
+          label="Contraseña"
+          autoComplete="new-password"
+          withMeter
+          value={password}
+          onChange={setPassword}
+        />
+        <div className="space-y-1.5">
+          <Label htmlFor="referralCode">Código de referido (opcional)</Label>
+          <Input id="referralCode" name="referralCode" defaultValue={referralFromUrl} placeholder="REF-..." />
+        </div>
+        <Button className="w-full" disabled={loading || !isPasswordAcceptable(password)}>
+          {loading ? "Creando cuenta…" : "Registrarse"}
+        </Button>
+      </form>
+    </div>
+  );
+}
+
+export default function AccountSignupPage() {
+  return (
     <Card className="mx-auto max-w-md">
       <CardHeader>
         <CardTitle>Crear cuenta de comensal</CardTitle>
       </CardHeader>
       <CardContent>
-        <form onSubmit={onSubmit} className="space-y-4">
-          {error && <p className="text-sm text-red-600">{error}</p>}
-          <div>
-            <Label htmlFor="name">Nombre</Label>
-            <Input id="name" name="name" required />
-          </div>
-          <div>
-            <Label htmlFor="email">Email</Label>
-            <Input id="email" name="email" type="email" required />
-          </div>
-          <div>
-            <Label htmlFor="password">Contraseña</Label>
-            <Input id="password" name="password" type="password" minLength={8} required />
-          </div>
-          <div>
-            <Label htmlFor="referralCode">Código de referido (opcional)</Label>
-            <Input
-              id="referralCode"
-              name="referralCode"
-              defaultValue={referralFromUrl}
-              placeholder="REF-..."
-            />
-          </div>
-          <Button className="w-full" disabled={loading}>
-            {loading ? "Creando cuenta..." : "Registrarse"}
-          </Button>
-        </form>
+        <Suspense fallback={null}>
+          <AccountSignupForm />
+        </Suspense>
         <p className="mt-4 text-center text-sm text-zinc-500">
           ¿Ya tienes cuenta?{" "}
           <Link href="/account/login" className="font-medium text-zinc-900">
