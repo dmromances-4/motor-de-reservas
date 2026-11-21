@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   chairPositions,
   clampToCanvas,
+  duplicateItems,
+  findFreeSpot,
   fitZoom,
   floorLayoutSchema,
   isTempId,
@@ -234,5 +236,29 @@ describe("planLayoutSave", () => {
     expect(plan.tablesToDelete).toEqual(["b"]);
     expect(plan.unknownTableIds).toEqual(["zzz"]);
     expect(plan.unknownZoneIds).toEqual([]);
+  });
+});
+
+describe("findFreeSpot y duplicateItems", () => {
+  it("coloca lo nuevo sin pisar lo que hay", () => {
+    const z = zone({ tables: [table({ posX: 20, posY: 20, width: 70, height: 70 })] });
+    const spot = findFreeSpot(z, { width: 70, height: 70 });
+    expect(spot.posY).toBe(20);
+    expect(spot.posX).toBeGreaterThanOrEqual(20 + 70 + 16);
+  });
+
+  it("sin hueco devuelve el centro", () => {
+    const z = zone({ layoutWidth: 320, layoutHeight: 240, tables: [table({ posX: 0, posY: 0, width: 320, height: 240 })] });
+    expect(findFreeSpot(z, { width: 100, height: 100 })).toEqual({ posX: 120, posY: 80 });
+  });
+
+  it("duplica con id temporal, desplazado y con nombre siguiente", () => {
+    const z = zone({ tables: [table({ id: "t1", name: "S1" })] });
+    const { zone: next, newIds } = duplicateItems(z, ["t1"], ["S1", "T1"]);
+    expect(newIds).toHaveLength(1);
+    const copy = next.tables.find((t) => t.id === newIds[0])!;
+    expect(isTempId(copy.id)).toBe(true);
+    expect(copy.name).toBe("S2");
+    expect(copy.posX).toBe(120);
   });
 });

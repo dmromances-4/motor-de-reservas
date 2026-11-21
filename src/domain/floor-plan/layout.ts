@@ -472,3 +472,74 @@ export function planLayoutSave(
     ),
   };
 }
+
+/**
+ * Primer hueco libre (rejilla de `step`) donde cabe un rectángulo `w×h` sin
+ * pisar mesas ni elementos (con `gap` de margen). Si no hay, el centro.
+ */
+export function findFreeSpot(
+  zone: Pick<LayoutZone, "layoutWidth" | "layoutHeight" | "tables" | "elements">,
+  size: { width: number; height: number },
+  options: { step?: number; gap?: number; start?: { x: number; y: number } } = {},
+): { posX: number; posY: number } {
+  const step = options.step ?? 20;
+  const gap = options.gap ?? 16;
+  const items = [...zone.tables, ...zone.elements];
+  const fits = (x: number, y: number) =>
+    items.every(
+      (it) =>
+        x + size.width + gap <= it.posX ||
+        it.posX + it.width + gap <= x ||
+        y + size.height + gap <= it.posY ||
+        it.posY + it.height + gap <= y,
+    );
+  const sx = options.start ? snap(options.start.x, step) : step;
+  const sy = options.start ? snap(options.start.y, step) : step;
+  const maxX = zone.layoutWidth - size.width;
+  const maxY = zone.layoutHeight - size.height;
+  for (let y = sy; y <= maxY; y += step) {
+    for (let x = y === sy ? sx : step; x <= maxX; x += step) {
+      if (fits(x, y)) return { posX: x, posY: y };
+    }
+  }
+  return {
+    posX: snap(Math.max(0, maxX / 2), step),
+    posY: snap(Math.max(0, maxY / 2), step),
+  };
+}
+
+/** Copia de mesas/elementos desplazada, con ids temporales y nombres nuevos. */
+export function duplicateItems(
+  zone: LayoutZone,
+  ids: string[],
+  venueTableNames: string[],
+  offset = 20,
+): { zone: LayoutZone; newIds: string[] } {
+  const wanted = new Set(ids);
+  const names = [...venueTableNames];
+  const zoneNames = zone.tables.map((t) => t.name);
+  const newIds: string[] = [];
+  const move = <T extends { posX: number; posY: number; width: number; height: number }>(item: T): T =>
+    clampToCanvas({ ...item, posX: item.posX + offset, posY: item.posY + offset }, zone);
+  const tables = zone.tables
+    .filter((t) => wanted.has(t.id))
+    .map((t) => {
+      const name = nextTableName(zoneNames, names);
+      names.push(name);
+      zoneNames.push(name);
+      const id = makeTempId();
+      newIds.push(id);
+      return move({ ...t, id, name });
+    });
+  const elements = zone.elements
+    .filter((e) => wanted.has(e.id))
+    .map((e) => {
+      const id = makeTempId();
+      newIds.push(id);
+      return move({ ...e, id });
+    });
+  return {
+    zone: { ...zone, tables: [...zone.tables, ...tables], elements: [...zone.elements, ...elements] },
+    newIds,
+  };
+}

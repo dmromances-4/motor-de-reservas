@@ -11,6 +11,8 @@ import { NoVenue } from "@/components/dashboard/no-venue";
 import { getDayBounds } from "@/domain/availability/engine";
 import { effectiveStatus } from "@/domain/reservations/status";
 import { computeServiceOccupancy } from "@/domain/reservations/occupancy";
+import { getLiveFloor } from "@/domain/floor-plan/floor-plan-service";
+import { getSettingsAccess } from "@/lib/settings-access";
 
 export default async function HostPage() {
   const session = await auth();
@@ -57,6 +59,11 @@ export default async function HostPage() {
     },
     orderBy: { dateTime: "asc" },
   });
+
+  const [liveFloor, access] = await Promise.all([
+    getLiveFloor(venueId, { now }),
+    getSettingsAccess(venueId),
+  ]);
 
   const tables = venue.zones.flatMap((z) => z.tables);
   const occupancy = computeServiceOccupancy({
@@ -138,6 +145,8 @@ export default async function HostPage() {
         reservations={reservationRows}
         occupancy={occupancy}
         staff={staff}
+        liveFloor={liveFloor}
+        canEditFloor={access.canEdit}
       />
     </div>
   );
