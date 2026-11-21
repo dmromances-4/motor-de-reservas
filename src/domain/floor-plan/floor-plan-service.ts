@@ -6,6 +6,7 @@
 import { formatInTimeZone, toZonedTime } from "date-fns-tz";
 import { prisma } from "@/lib/prisma";
 import {
+  extendSeatedOvertime,
   getDayBounds,
   minutesUntilNextReservation,
 } from "@/domain/availability/engine";
@@ -445,13 +446,13 @@ export async function getLiveFloor(
       };
     });
 
-  const allActive = dayRows.map((r) => ({
+  const allActive = extendSeatedOvertime(dayRows.map((r) => ({
     dateTime: r.dateTime,
     partySize: r.partySize,
     durationMinutes: r.durationMinutes,
     status: r.status as string,
     tableIds: r.tables.map((t) => t.tableId),
-  }));
+  })), now);
   const byTable = new Map<string, LiveReservation[]>();
   for (const r of reservations) {
     for (const id of r.tableIds) {

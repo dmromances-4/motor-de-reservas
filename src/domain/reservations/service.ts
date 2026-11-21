@@ -6,6 +6,7 @@ import {
 import {
   calculateSlots,
   checkTableAssignment,
+  extendSeatedOvertime,
   getReservationRange,
   planWalkInStay,
   validateSlotAvailable,
@@ -679,14 +680,17 @@ async function activeReservationsAround(
       tables: { select: { tableId: true } },
     },
   });
-  return rows.map((r) => ({
-    id: r.id,
-    dateTime: r.dateTime,
-    partySize: r.partySize,
-    durationMinutes: r.durationMinutes,
-    status: r.status as string,
-    tableIds: r.tables.map((t) => t.tableId),
-  }));
+  return extendSeatedOvertime(
+    rows.map((r) => ({
+      id: r.id,
+      dateTime: r.dateTime,
+      partySize: r.partySize,
+      durationMinutes: r.durationMinutes,
+      status: r.status as string,
+      tableIds: r.tables.map((t) => t.tableId),
+    })),
+    new Date(),
+  );
 }
 
 async function venueTablesFor(db: TxClient, venueId: string, tableIds: string[]) {

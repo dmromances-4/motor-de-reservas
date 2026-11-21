@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   checkTableAssignment,
+  extendSeatedOvertime,
   findTableConflicts,
   minutesUntilNextReservation,
   planWalkInStay,
@@ -125,5 +126,17 @@ describe("planWalkInStay", () => {
     expect(
       planWalkInStay({ tableIds: ["t2"], now: at("22:00"), desiredMinutes: 90, reservations, bufferMinutes: 15 }),
     ).toEqual({ ok: false, error: "NOT_ENOUGH_TIME" });
+  });
+});
+
+describe("extendSeatedOvertime", () => {
+  it("una mesa sentada pasada de tiempo sigue ocupada hasta ahora + margen", () => {
+    // "a": sentada 20:00 + 90 min; a las 22:00 sigue allí.
+    const extended = extendSeatedOvertime(reservations, at("22:00"));
+    expect(extended[0].durationMinutes).toBe(135);
+    expect(extended[1]).toBe(reservations[1]);
+    expect(
+      findTableConflicts(["t1"], { start: at("22:05"), end: at("22:20") }, extended, 0).map((r) => r.id),
+    ).toContain("a");
   });
 });

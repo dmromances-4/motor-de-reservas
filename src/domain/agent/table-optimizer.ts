@@ -2,6 +2,7 @@ import { addMinutes } from "date-fns";
 import { prisma } from "@/lib/prisma";
 import { buildAvailabilityInput } from "@/domain/availability/fetch-context";
 import {
+  extendSeatedOvertime,
   listAvailableCombinationsForSlot,
   listAvailableTablesForSlot,
   validateSlotAvailable,
@@ -293,13 +294,16 @@ export async function suggestTablesForParty(input: {
       tables: { select: { tableId: true } },
     },
   });
-  const reservations = rows.map((r) => ({
-    dateTime: r.dateTime,
-    partySize: r.partySize,
-    durationMinutes: r.durationMinutes,
-    status: r.status as string,
-    tableIds: r.tables.map((t) => t.tableId),
-  }));
+  const reservations = extendSeatedOvertime(
+    rows.map((r) => ({
+      dateTime: r.dateTime,
+      partySize: r.partySize,
+      durationMinutes: r.durationMinutes,
+      status: r.status as string,
+      tableIds: r.tables.map((t) => t.tableId),
+    })),
+    new Date(),
+  );
 
   const tables = venue.zones.flatMap((z) => z.tables);
   const singles = listAvailableTablesForSlot(

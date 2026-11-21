@@ -497,3 +497,25 @@ export function planWalkInStay(params: {
   if (available < min) return { ok: false, error: "NOT_ENOUGH_TIME" };
   return { ok: true, durationMinutes: available, shortened: true };
 }
+
+/** Margen que se da a una mesa sentada que ya pasó su duración prevista. */
+export const SEATED_OVERTIME_GRACE_MINUTES = 15;
+
+/**
+ * Los clientes sentados no se van por llegar la hora: si una reserva SEATED
+ * ya superó su duración, se considera que ocupa la mesa hasta `now` + margen.
+ * Así no se asigna ni se sienta a nadie en una mesa con gente todavía.
+ */
+export function extendSeatedOvertime<R extends ExistingReservation>(
+  reservations: R[],
+  now: Date,
+  graceMinutes = SEATED_OVERTIME_GRACE_MINUTES,
+): R[] {
+  return reservations.map((r) => {
+    if (r.status !== "SEATED") return r;
+    const minEnd = now.getTime() + graceMinutes * 60_000;
+    const end = r.dateTime.getTime() + r.durationMinutes * 60_000;
+    if (end >= minEnd) return r;
+    return { ...r, durationMinutes: Math.ceil((minEnd - r.dateTime.getTime()) / 60_000) };
+  });
+}
