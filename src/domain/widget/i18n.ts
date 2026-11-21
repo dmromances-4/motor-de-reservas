@@ -36,6 +36,12 @@ const es = {
   saveCardAndBook: "Guardar tarjeta y reservar",
   acceptTerms: "He leído y acepto las condiciones de la reserva",
   termsTitle: "Condiciones",
+  acceptPrivacy: "He leído y acepto la",
+  privacyPolicy: "política de privacidad",
+  marketingEmail: (venue: string) => `Quiero recibir novedades y ofertas de ${venue} por email`,
+  marketingPhone: (venue: string) => `Quiero recibir novedades y ofertas de ${venue} por SMS o WhatsApp`,
+  marketingNote: "Opcional. Puedes darte de baja en cualquier momento.",
+  privacyRequired: "Debes aceptar la política de privacidad para reservar.",
   cancellationPolicy: (h: number) =>
     h > 0 ? `Cancelación gratuita hasta ${h} h antes.` : "Cancelación gratuita en cualquier momento.",
   depositNotice: (amount: string, perPerson: string) =>
@@ -104,6 +110,12 @@ const ca: WidgetStrings = {
   saveCardAndBook: "Desar targeta i reservar",
   acceptTerms: "He llegit i accepto les condicions de la reserva",
   termsTitle: "Condicions",
+  acceptPrivacy: "He llegit i accepto la",
+  privacyPolicy: "política de privacitat",
+  marketingEmail: (venue: string) => `Vull rebre novetats i ofertes de ${venue} per correu electrònic`,
+  marketingPhone: (venue: string) => `Vull rebre novetats i ofertes de ${venue} per SMS o WhatsApp`,
+  marketingNote: "Opcional. Et pots donar de baixa en qualsevol moment.",
+  privacyRequired: "Has d'acceptar la política de privacitat per reservar.",
   cancellationPolicy: (h) =>
     h > 0 ? `Cancel·lació gratuïta fins a ${h} h abans.` : "Cancel·lació gratuïta en qualsevol moment.",
   depositNotice: (amount, perPerson) =>
@@ -170,6 +182,12 @@ const en: WidgetStrings = {
   saveCardAndBook: "Save card and book",
   acceptTerms: "I have read and accept the booking terms",
   termsTitle: "Terms",
+  acceptPrivacy: "I have read and accept the",
+  privacyPolicy: "privacy policy",
+  marketingEmail: (venue: string) => `I'd like to receive news and offers from ${venue} by email`,
+  marketingPhone: (venue: string) => `I'd like to receive news and offers from ${venue} by SMS or WhatsApp`,
+  marketingNote: "Optional. You can unsubscribe at any time.",
+  privacyRequired: "You must accept the privacy policy to book.",
   cancellationPolicy: (h) => (h > 0 ? `Free cancellation up to ${h} h before.` : "Free cancellation at any time."),
   depositNotice: (amount, perPerson) => `A deposit of ${amount} (${perPerson} per person) is charged to confirm.`,
   cardNotice: (fee) =>

@@ -51,6 +51,9 @@ type CreateReservationData = {
   allergies?: string;
   occasion?: string;
   source?: ReservationSource;
+  /** Opt-in explícito de comunicaciones comerciales (nunca revoca uno previo). */
+  marketingEmail?: boolean;
+  marketingPhone?: boolean;
   dinerUserId?: string;
   depositAmountCents?: number;
   depositStatus?: PaymentStatus;
@@ -77,6 +80,8 @@ export async function getAvailabilityBySlug(params: {
   partySize: number;
   serviceId?: string;
   channel?: BookingChannel;
+  /** Devuelve los huecos de todos los servicios activos (si no hay serviceId). */
+  allServices?: boolean;
 }) {
   const venue = await prisma.venue.findUnique({
     where: { slug: params.slug },
@@ -84,6 +89,34 @@ export async function getAvailabilityBySlug(params: {
   });
 
   if (!venue) return null;
+
+  // Sin servicio concreto (widget): horas de todos los servicios del día,
+  // ordenadas; cada hueco lleva su serviceId.
+  if (params.allServices && !params.serviceId) {
+    const perService = await Promise.all(
+      venue.services.map(async (s) => {
+        const input = await buildAvailabilityInput({
+          venueId: venue.id,
+          date: params.date,
+          partySize: params.partySize,
+          serviceId: s.id,
+          channel: params.channel ?? "online",
+        });
+        return input && input.service.id === s.id ? calculateSlots(input) : [];
+      }),
+    );
+    const seen = new Set<string>();
+    const slots = perService
+      .flat()
+      .sort((a, b) => a.dateTime.localeCompare(b.dateTime))
+      .filter((slot) => {
+        const key = `${slot.serviceId}|${slot.dateTime}`;
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+    return { venue, slots, services: venue.services };
+  }
 
   const input = await buildAvailabilityInput({
     venueId: venue.id,
@@ -259,6 +292,17 @@ export async function createReservation(data: CreateReservationData) {
       },
     });
 
+    const optInPhone = Boolean(data.marketingPhone && (data.phone ?? guest?.phone));
+    const consent =
+      data.marketingEmail || optInPhone
+        ? {
+            ...(data.marketingEmail ? { marketingEmail: true } : {}),
+            ...(optInPhone ? { marketingSms: true, marketingWhatsapp: true } : {}),
+            marketingConsentAt: new Date(),
+            marketingConsentSource: "BOOKING" as const,
+          }
+        : {};
+
     if (!guest) {
       guest = await tx.guest.create({
         data: {
@@ -268,6 +312,7 @@ export async function createReservation(data: CreateReservationData) {
           firstName: data.firstName,
           lastName: data.lastName,
           allergies: data.allergies,
+          ...consent,
         },
       });
     } else {
@@ -278,6 +323,7 @@ export async function createReservation(data: CreateReservationData) {
           lastName: data.lastName,
           phone: data.phone ?? guest.phone,
           allergies: data.allergies ?? guest.allergies,
+          ...consent,
         },
       });
     }

@@ -30,6 +30,8 @@ export type CheckoutDraft = {
   dinerUserId?: string;
   promoCode?: string;
   occasion?: string;
+  marketingEmail?: boolean;
+  marketingPhone?: boolean;
 };
 
 export async function createDepositCheckoutSession(draft: CheckoutDraft) {
@@ -99,6 +101,8 @@ export async function createDepositCheckoutSession(draft: CheckoutDraft) {
       allergies: draft.allergies ?? "",
       dinerUserId: draft.dinerUserId ?? "",
       promoCode: draft.promoCode ?? "",
+      marketingEmail: draft.marketingEmail ? "1" : "",
+      marketingPhone: draft.marketingPhone ? "1" : "",
       depositAmountCents: String(depositCents),
       commissionBps: String(venue.marketplaceCommissionBps),
     },
@@ -161,6 +165,8 @@ export async function createWidgetGuaranteeCheckout(
     occasion: draft.occasion ?? "",
     promoCode: draft.promoCode ?? "",
     dinerUserId: draft.dinerUserId ?? "",
+    marketingEmail: draft.marketingEmail ? "1" : "",
+    marketingPhone: draft.marketingPhone ? "1" : "",
   };
   const when = new Date(draft.dateTime).toLocaleString("es-ES", { timeZone: venue.timezone });
 
@@ -233,6 +239,8 @@ async function handleWidgetGuaranteeCompleted(session: Stripe.Checkout.Session) 
     occasion: meta.occasion || undefined,
     promoCode: meta.promoCode || undefined,
     dinerUserId: meta.dinerUserId || undefined,
+    marketingEmail: meta.marketingEmail === "1",
+    marketingPhone: meta.marketingPhone === "1",
     source: "WIDGET" as const,
   };
 
@@ -370,6 +378,8 @@ export async function handleCheckoutCompleted(session: Stripe.Checkout.Session) 
     notes: meta.notes || undefined,
     allergies: meta.allergies || undefined,
     dinerUserId: meta.dinerUserId || undefined,
+    marketingEmail: meta.marketingEmail === "1",
+    marketingPhone: meta.marketingPhone === "1",
     depositAmountCents,
     depositStatus: "PAID",
     stripeCheckoutSessionId: session.id,

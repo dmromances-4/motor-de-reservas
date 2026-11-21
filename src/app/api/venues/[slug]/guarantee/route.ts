@@ -28,6 +28,9 @@ export async function POST(request: NextRequest, { params }: Params) {
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
   }
+  if (!parsed.data.privacyAccepted) {
+    return NextResponse.json({ error: "PRIVACY_REQUIRED" }, { status: 400 });
+  }
   try {
     const session = await auth();
     const result = await createWidgetGuaranteeCheckout({

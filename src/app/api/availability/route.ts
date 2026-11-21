@@ -19,10 +19,10 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
   }
 
-  const { slug, venueId, date, partySize, serviceId } = parsed.data;
+  const { slug, venueId, date, partySize, serviceId, all } = parsed.data;
 
   if (slug) {
-    const result = await getAvailabilityBySlug({ slug, date, partySize, serviceId });
+    const result = await getAvailabilityBySlug({ slug, date, partySize, serviceId, allServices: Boolean(all) });
     if (!result) {
       return NextResponse.json({ error: "Venue not found" }, { status: 404 });
     }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { CalendarDays, Clock, Loader2, Users } from "lucide-react";
+import { CalendarDays, Loader2, Users } from "lucide-react";
 import { AgentChatPanel } from "@/components/booking/agent-chat-panel";
 import { resolveGuarantee, formatCents } from "@/domain/payments/guarantee";
 import {
@@ -14,7 +14,7 @@ import {
 import { OCCASION_KEYS, WIDGET_LOCALES, widgetStrings } from "@/domain/widget/i18n";
 import type { PublicWidgetVenue } from "@/domain/widget/service";
 
-type Slot = { dateTime: string; availableCapacity: number };
+type Slot = { dateTime: string; serviceId: string; availableCapacity: number };
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -62,6 +62,9 @@ export function BookingWidget({
   const [error, setError] = useState("");
   const [touched, setTouched] = useState(false);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
+  const [acceptedPrivacy, setAcceptedPrivacy] = useState(false);
+  const [marketingEmail, setMarketingEmail] = useState(false);
+  const [marketingPhone, setMarketingPhone] = useState(false);
   const [waitlist, setWaitlist] = useState<"idle" | "sending" | "done">("idle");
   const [waitlistTime, setWaitlistTime] = useState("");
   const [confirmation, setConfirmation] = useState<{ code: string; dateTime: string; pending: boolean } | null>(null);
@@ -170,13 +173,14 @@ export function BookingWidget({
         ? t.invalidPhone
         : null;
   const termsMissing = Boolean(termsText) && !acceptedTerms;
+  const privacyMissing = !acceptedPrivacy;
 
   async function loadSlots() {
     if (!venue) return;
     setLoading(true);
     setError("");
     setWaitlist("idle");
-    const params = new URLSearchParams({ slug, date, partySize: String(partySize), serviceId });
+    const params = new URLSearchParams({ slug, date, partySize: String(partySize), all: "1" });
     try {
       const res = await fetch(`/api/availability?${params}`);
       const data = await res.json();
@@ -239,7 +243,7 @@ export function BookingWidget({
     setTouched(true);
     if (nameError || emailError || phoneError || !form.firstName.trim() || !EMAIL_RE.test(form.email)) return;
     if (config!.phoneRequired && form.phone.replace(/\D/g, "").length < 6) return;
-    if (termsMissing) return;
+    if (termsMissing || privacyMissing) return;
     setLoading(true);
     setError("");
 
@@ -257,6 +261,9 @@ export function BookingWidget({
       occasion: form.occasion || undefined,
       promoCode: form.promoCode.trim() || undefined,
       source,
+      privacyAccepted: acceptedPrivacy,
+      marketingEmail,
+      marketingPhone: marketingPhone && Boolean(form.phone.trim()),
     };
 
     try {
@@ -310,7 +317,9 @@ export function BookingWidget({
             ? t.slotTaken
             : data.error === "PHONE_REQUIRED"
               ? `${t.phone}: ${t.required}`
-              : t.genericError,
+              : data.error === "PRIVACY_REQUIRED"
+                ? t.privacyRequired
+                : t.genericError,
         );
         return;
       }
@@ -338,6 +347,9 @@ export function BookingWidget({
 
   const partyOptions = Array.from({ length: venue.maxOnlinePartySize }, (_, i) => i + 1);
   const service = venue.services.find((s) => s.id === serviceId);
+  const slotGroups = venue.services
+    .map((s) => ({ serviceId: s.id, name: s.name, slots: slots.filter((slot) => slot.serviceId === s.id) }))
+    .filter((g) => g.slots.length > 0);
 
   const fieldLabel = (text: string, required: boolean) => (
     <>
@@ -417,34 +429,10 @@ export function BookingWidget({
                   </select>
                 </label>
               </div>
-              {venue.services.length > 1 && (
-                <fieldset className="space-y-1.5">
-                  <legend className="flex items-center gap-1.5 text-sm font-medium">
-                    <Clock className="h-4 w-4 opacity-60" aria-hidden /> {t.service}
-                  </legend>
-                  <div className="flex flex-wrap gap-2">
-                    {venue.services.map((s) => (
-                      <button
-                        key={s.id}
-                        type="button"
-                        aria-pressed={serviceId === s.id}
-                        onClick={() => setServiceId(s.id)}
-                        className={`rounded-[var(--w-radius)] border px-4 py-2 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--w-primary)] ${
-                          serviceId === s.id
-                            ? "border-transparent bg-[color:var(--w-primary)] text-[color:var(--w-on-primary)]"
-                            : "border-black/15"
-                        }`}
-                      >
-                        {s.name}
-                      </button>
-                    ))}
-                  </div>
-                </fieldset>
-              )}
               <p className="text-xs opacity-70">
                 {t.maxOnline(venue.maxOnlinePartySize, venue.phone)} {t.cancellationPolicy(venue.cancellationHours)}
               </p>
-              <button type="button" className={primaryBtn} disabled={!date || !serviceId || loading} onClick={loadSlots}>
+              <button type="button" className={primaryBtn} disabled={!date || loading} onClick={loadSlots}>
                 {loading && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
                 {t.showTimes}
               </button>
@@ -455,7 +443,6 @@ export function BookingWidget({
             <div className="space-y-4">
               <p className="text-sm">
                 <span className="inline-block font-medium first-letter:uppercase">{fmtDate(`${date}T12:00:00Z`)}</span>
-                {service ? ` · ${service.name}` : ""}
                 <br />
                 <span className="opacity-70">{t.availableFor(partySize)}</span>
               </p>
@@ -466,6 +453,20 @@ export function BookingWidget({
                     <div className="space-y-3 rounded-[var(--w-radius)] border border-black/10 p-4">
                       <p className="text-sm font-semibold">{t.waitlistTitle}</p>
                       <p className="text-xs opacity-70">{t.waitlistText}</p>
+                      {venue.services.length > 1 && (
+                        <select
+                          className={inputCls}
+                          aria-label={t.service}
+                          value={serviceId}
+                          onChange={(e) => setServiceId(e.target.value)}
+                        >
+                          {venue.services.map((s) => (
+                            <option key={s.id} value={s.id}>
+                              {s.name}
+                            </option>
+                          ))}
+                        </select>
+                      )}
                       <div className="grid gap-3 sm:grid-cols-2">
                         <input
                           className={inputCls}
@@ -511,21 +512,31 @@ export function BookingWidget({
                   )}
                 </div>
               ) : (
-                <div className="grid grid-cols-3 gap-2 sm:grid-cols-4" role="list">
-                  {slots.map((slot) => (
-                    <button
-                      key={slot.dateTime}
-                      type="button"
-                      role="listitem"
-                      onClick={() => {
-                        setSelectedSlot(slot.dateTime);
-                        setStep(3);
-                        setTouched(false);
-                      }}
-                      className="rounded-[var(--w-radius)] border border-black/15 px-2 py-2.5 text-sm font-semibold transition hover:border-[color:var(--w-primary)] hover:bg-[color:var(--w-primary)] hover:text-[color:var(--w-on-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--w-primary)]"
-                    >
-                      {fmtTime(slot.dateTime)}
-                    </button>
+                <div className="space-y-4">
+                  {slotGroups.map((group) => (
+                    <section key={group.serviceId} aria-label={group.name}>
+                      {slotGroups.length > 1 && (
+                        <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide opacity-70">{group.name}</h2>
+                      )}
+                      <div className="grid grid-cols-4 gap-2 sm:grid-cols-5" role="list">
+                        {group.slots.map((slot) => (
+                          <button
+                            key={`${slot.serviceId}-${slot.dateTime}`}
+                            type="button"
+                            role="listitem"
+                            onClick={() => {
+                              setServiceId(slot.serviceId);
+                              setSelectedSlot(slot.dateTime);
+                              setStep(3);
+                              setTouched(false);
+                            }}
+                            className="rounded-[var(--w-radius)] border border-black/15 px-2 py-2.5 text-sm font-semibold tabular-nums transition hover:border-[color:var(--w-primary)] hover:bg-[color:var(--w-primary)] hover:text-[color:var(--w-on-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--w-primary)]"
+                          >
+                            {fmtTime(slot.dateTime)}
+                          </button>
+                        ))}
+                      </div>
+                    </section>
                   ))}
                 </div>
               )}
@@ -546,6 +557,7 @@ export function BookingWidget({
             >
               <p className="rounded-[var(--w-radius)] bg-black/5 px-3 py-2 text-sm font-medium">
                 <span className="inline-block first-letter:uppercase">{fmtDate(selectedSlot)}</span> · {fmtTime(selectedSlot)} · {t.guestsCount(partySize)}
+                {service && venue.services.length > 1 ? ` · ${service.name}` : ""}
               </p>
               {guarantee.required && guarantee.mode === "DEPOSIT" && (
                 <p className="rounded-[var(--w-radius)] bg-amber-50 px-3 py-2 text-sm text-amber-900">
@@ -695,6 +707,54 @@ export function BookingWidget({
                   {touched && termsMissing && <p className="text-xs text-red-600">{t.required}</p>}
                 </div>
               )}
+              <div className="space-y-2.5 rounded-[var(--w-radius)] border border-black/10 p-3 text-sm">
+                <label className="flex items-start gap-2">
+                  <input
+                    type="checkbox"
+                    className="mt-0.5 h-4 w-4 shrink-0"
+                    style={{ accentColor: config.primaryColor }}
+                    checked={acceptedPrivacy}
+                    aria-invalid={touched && privacyMissing}
+                    onChange={(e) => setAcceptedPrivacy(e.target.checked)}
+                  />
+                  <span>
+                    {t.acceptPrivacy}{" "}
+                    <a
+                      href={`/privacidad?local=${encodeURIComponent(slug)}`}
+                      target="_blank"
+                      rel="noopener"
+                      className="font-medium underline underline-offset-2"
+                    >
+                      {t.privacyPolicy}
+                    </a>
+                    <span aria-hidden> *</span>
+                  </span>
+                </label>
+                {touched && privacyMissing && <p className="text-xs text-red-600">{t.privacyRequired}</p>}
+                <label className="flex items-start gap-2">
+                  <input
+                    type="checkbox"
+                    className="mt-0.5 h-4 w-4 shrink-0"
+                    style={{ accentColor: config.primaryColor }}
+                    checked={marketingEmail}
+                    onChange={(e) => setMarketingEmail(e.target.checked)}
+                  />
+                  <span>{t.marketingEmail(venue.name)}</span>
+                </label>
+                {form.phone.trim() && (
+                  <label className="flex items-start gap-2">
+                    <input
+                      type="checkbox"
+                      className="mt-0.5 h-4 w-4 shrink-0"
+                      style={{ accentColor: config.primaryColor }}
+                      checked={marketingPhone}
+                      onChange={(e) => setMarketingPhone(e.target.checked)}
+                    />
+                    <span>{t.marketingPhone(venue.name)}</span>
+                  </label>
+                )}
+                <p className="text-xs opacity-60">{t.marketingNote}</p>
+              </div>
               <p className="text-xs opacity-70">{t.cancellationPolicy(venue.cancellationHours)}</p>
               <button type="submit" className={primaryBtn} disabled={loading || Boolean(preview)}>
                 {loading && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}

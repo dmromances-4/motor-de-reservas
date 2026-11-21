@@ -10,6 +10,10 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
   }
 
+  if (!parsed.data.privacyAccepted) {
+    return NextResponse.json({ error: "PRIVACY_REQUIRED" }, { status: 400 });
+  }
+
   const session = await auth();
 
   try {

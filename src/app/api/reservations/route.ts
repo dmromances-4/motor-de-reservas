@@ -66,6 +66,9 @@ export async function POST(request: NextRequest) {
       session?.user?.isSuperAdmin ||
       session?.user?.memberships?.some((m) => m.venueSlug === parsed.data.slug);
     const source = isStaffSource && !isVenueStaff ? "WIDGET" : parsed.data.source;
+    if ((source === "WIDGET" || source === "MARKETPLACE") && !isVenueStaff && !parsed.data.privacyAccepted) {
+      return NextResponse.json({ error: "PRIVACY_REQUIRED" }, { status: 400 });
+    }
     const reservation = await createReservation({
       ...parsed.data,
       source,

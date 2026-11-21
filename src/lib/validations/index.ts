@@ -7,6 +7,8 @@ export const availabilityQuerySchema = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   partySize: z.coerce.number().int().min(1).max(50),
   serviceId: z.string().optional(),
+  /** "1": huecos de todos los servicios del día (widget). */
+  all: z.enum(["1", "true"]).optional(),
 });
 
 export const createReservationSchema = z.object({
@@ -23,6 +25,11 @@ export const createReservationSchema = z.object({
   source: z.enum(["WIDGET", "PHONE", "WALK_IN", "MARKETPLACE"]).default("WIDGET"),
   promoCode: z.string().max(32).optional(),
   occasion: z.string().max(40).optional(),
+  /** Aceptación de la política de privacidad (obligatoria en canales online). */
+  privacyAccepted: z.boolean().optional(),
+  /** Consentimiento de comunicaciones comerciales (opt-in explícito). */
+  marketingEmail: z.boolean().optional(),
+  marketingPhone: z.boolean().optional(),
 });
 
 export const updateReservationSchema = z.object({
@@ -78,6 +85,9 @@ export const checkoutSchema = z.object({
   notes: z.string().max(500).optional(),
   allergies: z.string().max(500).optional(),
   promoCode: z.string().max(32).optional(),
+  privacyAccepted: z.boolean().optional(),
+  marketingEmail: z.boolean().optional(),
+  marketingPhone: z.boolean().optional(),
 });
 
 export const reviewSchema = z.object({
