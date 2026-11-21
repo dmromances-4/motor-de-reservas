@@ -5,6 +5,7 @@ import { consentChangeData, hasMarketingConsent, CONSENT_SOURCE_LABELS } from ".
 import {
   aggregateReservationCounts,
   buildGuestListWhere,
+  buildGuestOrderBy,
   type GuestListFilters,
   type GuestListParams,
 } from "./guest-list";
@@ -18,6 +19,8 @@ import {
 } from "./guest-import";
 import { ensureTagsByName } from "./tag-service";
 import { serializeCsv } from "./csv";
+import { consentEvent } from "./guest-events";
+import { parsePreferences, ALLERGENS } from "./preferences";
 
 export class GuestError extends Error {}
 
@@ -28,6 +31,15 @@ const optionalText = (max: number) =>
     .max(max)
     .optional()
     .transform((v) => (v ? v : null));
+
+const optionalDate = () =>
+  z
+    .string()
+    .trim()
+    .optional()
+    .nullable()
+    .refine((v) => !v || /^\d{4}-\d{2}-\d{2}$/.test(v), "Fecha no válida")
+    .transform((v) => (v ? new Date(`${v}T00:00:00.000Z`) : null));
 
 export const guestInputSchema = z.object({
   firstName: z.string().trim().min(1, "El nombre es obligatorio").max(100),
@@ -40,6 +52,15 @@ export const guestInputSchema = z.object({
   company: optionalText(150),
   notes: optionalText(2000),
   allergies: optionalText(500),
+  preferredLanguage: z
+    .enum(["es", "ca", "en", "fr", "de", "it", "pt"])
+    .optional()
+    .nullable()
+    .transform((v) => v ?? null),
+  /** "YYYY-MM-DD" o vacío. */
+  birthday: optionalDate(),
+  anniversary: optionalDate(),
+  isVip: z.boolean().default(false),
   marketingEmail: z.boolean().default(false),
   marketingSms: z.boolean().default(false),
   marketingWhatsapp: z.boolean().default(false),
@@ -81,13 +102,13 @@ async function assertNoDuplicate(
 async function validTagIds(venueId: string, tagIds: string[]) {
   if (!tagIds.length) return [];
   const tags = await prisma.guestTag.findMany({
-    where: { venueId, id: { in: [...new Set(tagIds)] } },
+    where: { venueId, autoRule: null, id: { in: [...new Set(tagIds)] } },
     select: { id: true },
   });
   return tags.map((t) => t.id);
 }
 
-export async function createGuest(venueId: string, input: GuestInput) {
+export async function createGuest(venueId: string, input: GuestInput, actorName?: string | null) {
   const data = guestInputSchema.parse(input);
   await assertNoDuplicate(venueId, data.email, data.phone);
   const tagIds = await validTagIds(venueId, data.tagIds);
@@ -102,16 +123,35 @@ export async function createGuest(venueId: string, input: GuestInput) {
       company: data.company,
       notes: data.notes,
       allergies: data.allergies,
+      preferredLanguage: data.preferredLanguage,
+      birthday: data.birthday,
+      anniversary: data.anniversary,
+      isVip: data.isVip,
       ...consent,
       tagAssignments: { create: tagIds.map((tagId) => ({ tagId })) },
+      events: eventCreate(consentEvent(null, consent, actorName)),
     },
   });
 }
 
-export async function updateGuestProfile(venueId: string, guestId: string, input: GuestInput) {
+function eventCreate(ev: ReturnType<typeof consentEvent>) {
+  return ev ? { create: [ev] } : undefined;
+}
+
+/**
+ * Actualiza la ficha. Las etiquetas del formulario son las manuales: las
+ * asignaciones automáticas (source = AUTO) se conservan.
+ */
+export async function updateGuestProfile(
+  venueId: string,
+  guestId: string,
+  input: GuestInput,
+  actorName?: string | null,
+) {
   const data = guestInputSchema.parse(input);
   const current = await prisma.guest.findFirst({ where: { id: guestId, venueId } });
   if (!current) throw new GuestError("Cliente no encontrado");
+  if (current.anonymizedAt) throw new GuestError("El cliente está anonimizado y no se puede editar");
   await assertNoDuplicate(venueId, data.email, data.phone, guestId);
   const tagIds = await validTagIds(venueId, data.tagIds);
   const consent = consentChangeData(current, data, "MANUAL");
@@ -126,12 +166,20 @@ export async function updateGuestProfile(venueId: string, guestId: string, input
         company: data.company,
         notes: data.notes,
         allergies: data.allergies,
+        preferredLanguage: data.preferredLanguage,
+        birthday: data.birthday,
+        anniversary: data.anniversary,
+        isVip: data.isVip,
         ...consent,
+        events: eventCreate(consentEvent(current, consent, actorName)),
       },
     }),
-    prisma.guestTagAssignment.deleteMany({ where: { guestId } }),
+    prisma.guestTagAssignment.deleteMany({
+      where: { guestId, source: "MANUAL", tagId: { notIn: tagIds } },
+    }),
     prisma.guestTagAssignment.createMany({
       data: tagIds.map((tagId) => ({ guestId, tagId })),
+      skipDuplicates: true,
     }),
   ]);
 }
@@ -166,7 +214,7 @@ export async function listGuests(venueId: string, params: GuestListParams) {
     prisma.guest.findMany({
       where,
       include: listInclude,
-      orderBy: [{ updatedAt: "desc" }, { id: "asc" }],
+      orderBy: buildGuestOrderBy(params.sort, params.dir),
       skip: (params.page - 1) * params.pageSize,
       take: params.pageSize,
     }),
@@ -176,11 +224,21 @@ export async function listGuests(venueId: string, params: GuestListParams) {
     total,
     guests: guests.map((g) => ({
       ...g,
-      tags: g.tagAssignments.map((a) => a.tag).sort((a, b) => a.name.localeCompare(b.name)),
+      tags: g.tagAssignments
+        .map((a) => ({ ...a.tag, source: a.source, reason: a.reason }))
+        .sort((a, b) => a.name.localeCompare(b.name)),
+      allergyLabels: allergyLabels(g),
       reservationCount: counts.get(g.id)?.reservations ?? 0,
       noShowCount: counts.get(g.id)?.noShows ?? 0,
     })),
   };
+}
+
+function allergyLabels(g: { preferences: unknown; allergies: string | null }): string[] {
+  const p = parsePreferences(g.preferences);
+  const labels: string[] = p.allergens.map((a) => ALLERGENS[a]);
+  if (g.allergies?.trim()) labels.push(g.allergies.trim());
+  return labels;
 }
 
 /** Contadores calculados desde Reservation (índice guestId+status). */
@@ -204,7 +262,10 @@ export const EXPORT_HEADERS = [
   "Fecha consentimiento",
   "Origen consentimiento",
   "Reservas",
+  "Visitas",
   "No shows",
+  "Última visita",
+  "Gasto (€)",
   "Etiquetas",
   "Notas",
   "Alergias",
@@ -236,10 +297,13 @@ export async function exportGuestsCsv(venueId: string, filters: GuestListFilters
     g.marketingConsentAt ? g.marketingConsentAt.toISOString().slice(0, 10) : "",
     g.marketingConsentSource ? CONSENT_SOURCE_LABELS[g.marketingConsentSource] : "",
     counts.get(g.id)?.reservations ?? 0,
+    g.visitCount,
     counts.get(g.id)?.noShows ?? 0,
+    g.lastVisitAt ? g.lastVisitAt.toISOString().slice(0, 10) : "",
+    (g.lifetimeSpendCents / 100).toFixed(2).replace(".", ","),
     g.tagAssignments.map((a) => a.tag.name).join(", "),
     g.notes,
-    g.allergies,
+    allergyLabels(g).join(", "),
     g.createdAt.toISOString().slice(0, 10),
   ]);
   return serializeCsv([EXPORT_HEADERS, ...rows]);
@@ -319,6 +383,9 @@ export async function importGuests(
             notes: r.notes ?? null,
             allergies: r.allergies ?? null,
             ...consentChangeData(null, consentFlags(r.consent), source),
+            events: eventCreate(
+              consentEvent(null, { ...consentFlags(r.consent), marketingConsentSource: source }),
+            ),
             tagAssignments: { create: tagIdsFor(r.tags).map((tagId) => ({ tagId })) },
           },
         });
@@ -337,6 +404,9 @@ export async function importGuests(
             ...(r.notes ? { notes: r.notes } : {}),
             ...(r.allergies ? { allergies: r.allergies } : {}),
             ...consentChangeData(current, consentFlags(r.consent), source),
+            events: eventCreate(
+              consentEvent(current, { ...consentFlags(r.consent), marketingConsentSource: source }),
+            ),
           },
         });
         const tagIds = tagIdsFor(r.tags);

@@ -11,12 +11,48 @@ export type SegmentFilters = {
   lastVisitWithinDays?: number;
   hasEmail?: boolean;
   hasPhone?: boolean;
+  /** Clientes añadidos a mano (acción masiva "añadir a segmento"). */
+  guestIds?: string[];
 };
+
+function hasCriteria(f: SegmentFilters): boolean {
+  return !!(
+    f.tags?.length ||
+    f.consentOnly ||
+    (f.minVisits != null && f.minVisits > 0) ||
+    (f.lastVisitWithinDays != null && f.lastVisitWithinDays > 0) ||
+    f.hasEmail ||
+    f.hasPhone
+  );
+}
+
+/** Descripción legible de un segmento para el listado. */
+export function describeSegment(f: SegmentFilters): string {
+  const parts: string[] = [];
+  if (f.tags?.length) parts.push(`Etiquetas: ${f.tags.join(", ")}`);
+  if (f.minVisits) parts.push(`≥ ${f.minVisits} visitas`);
+  if (f.lastVisitWithinDays) parts.push(`Vino en los últimos ${f.lastVisitWithinDays} días`);
+  if (f.hasEmail) parts.push("Con email");
+  if (f.hasPhone) parts.push("Con teléfono");
+  if (f.consentOnly) parts.push("Con consentimiento");
+  const criteria = parts.join(" · ");
+  const manual = f.guestIds?.length
+    ? `${f.guestIds.length} ${f.guestIds.length === 1 ? "cliente añadido" : "clientes añadidos"} a mano`
+    : "";
+  if (criteria && manual) return `${criteria} — o ${manual}`;
+  return criteria || manual || "Todos los clientes";
+}
 
 export function buildSegmentWhere(
   venueId: string,
   filters: SegmentFilters,
 ): Prisma.GuestWhereInput {
+  const ids = filters.guestIds?.filter((x) => typeof x === "string") ?? [];
+  if (ids.length) {
+    if (!hasCriteria(filters)) return { venueId, id: { in: ids } };
+    const { venueId: _v, ...criteria } = buildSegmentWhere(venueId, { ...filters, guestIds: undefined });
+    return { venueId, OR: [criteria, { id: { in: ids } }] };
+  }
   const where: Prisma.GuestWhereInput = { venueId };
   const and: Prisma.GuestWhereInput[] = [];
 

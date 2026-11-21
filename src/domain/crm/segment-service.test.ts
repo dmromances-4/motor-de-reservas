@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildSegmentWhere } from "./segment-service";
+import { buildSegmentWhere, describeSegment } from "./segment-service";
 
 describe("buildSegmentWhere", () => {
   it("filters by tags and min visits", () => {
@@ -52,5 +52,23 @@ describe("buildSegmentWhere", () => {
     const where = buildSegmentWhere("venue-1", { lastVisitWithinDays: 30 });
     expect(where.lastVisitAt).toBeDefined();
     expect(where.lastVisitAt).toHaveProperty("gte");
+  });
+});
+
+describe("segmentos con clientes añadidos a mano", () => {
+  it("solo ids: filtra por id", () => {
+    expect(buildSegmentWhere("v", { guestIds: ["a", "b"] })).toEqual({ venueId: "v", id: { in: ["a", "b"] } });
+  });
+  it("criterios o ids", () => {
+    expect(buildSegmentWhere("v", { minVisits: 3, guestIds: ["a"] })).toEqual({
+      venueId: "v",
+      OR: [{ visitCount: { gte: 3 } }, { id: { in: ["a"] } }],
+    });
+  });
+  it("describe el segmento", () => {
+    expect(describeSegment({ minVisits: 3, consentOnly: true, guestIds: ["a"] })).toBe(
+      "≥ 3 visitas · Con consentimiento — o 1 cliente añadido a mano",
+    );
+    expect(describeSegment({})).toBe("Todos los clientes");
   });
 });

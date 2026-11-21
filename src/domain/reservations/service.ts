@@ -39,6 +39,7 @@ import {
   type BookingChannel,
 } from "@/domain/availability/rules";
 import { resolveGuarantee } from "@/domain/payments/guarantee";
+import { consentEvent } from "@/domain/crm/guest-events";
 import type {
   PaymentStatus,
   ReservationSource,
@@ -79,6 +80,8 @@ type CreateReservationData = {
   createdByStaffUserId?: string;
   /** false = no enviar email al cliente (p. ej. reservas importadas de otras plataformas). */
   notify?: boolean;
+  /** Cliente ya existente del local (reserva creada desde la ficha del CRM). */
+  guestId?: string;
 };
 
 export async function getAvailabilityBySlug(params: {
@@ -293,11 +296,11 @@ export async function createReservation(data: CreateReservationData) {
     }
 
     let guest = await tx.guest.findFirst({
-      where: {
-        venueId: venue.id,
-        email: data.email,
-      },
+      where: data.guestId
+        ? { venueId: venue.id, id: data.guestId }
+        : { venueId: venue.id, email: data.email },
     });
+    if (data.guestId && !guest) throw new Error("GUEST_NOT_FOUND");
 
     const optInPhone = Boolean(data.marketingPhone && (data.phone ?? guest?.phone));
     const consent =
@@ -320,9 +323,15 @@ export async function createReservation(data: CreateReservationData) {
           lastName: data.lastName,
           allergies: data.allergies,
           ...consent,
+          events: (() => {
+            const ev = consentEvent(null, consent);
+            return ev ? { create: [ev] } : undefined;
+          })(),
         },
       });
     } else {
+      const ev = consentEvent(guest, consent);
+      if (ev) await tx.guestEvent.create({ data: { ...ev, guestId: guest.id } });
       guest = await tx.guest.update({
         where: { id: guest.id },
         data: {

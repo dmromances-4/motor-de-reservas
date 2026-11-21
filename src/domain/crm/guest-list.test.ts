@@ -11,13 +11,7 @@ import { renameTagInFilters } from "./tag-service";
 
 describe("parseGuestListParams", () => {
   it("aplica valores por defecto", () => {
-    expect(parseGuestListParams({})).toEqual({
-      q: undefined,
-      tagId: undefined,
-      consentOnly: false,
-      page: 1,
-      pageSize: 20,
-    });
+    expect(parseGuestListParams({})).toEqual({ page: 1, pageSize: 20 });
   });
 
   it("acepta solo tamaños de página 10/20/50/100", () => {
@@ -27,15 +21,55 @@ describe("parseGuestListParams", () => {
 
   it("sanea página, búsqueda y filtros", () => {
     const p = parseGuestListParams({ page: "-3", q: "  ana ", tag: "t1", consent: "1" });
-    expect(p).toMatchObject({ page: 1, q: "ana", tagId: "t1", consentOnly: true });
+    expect(p).toMatchObject({ page: 1, q: "ana", tagIds: ["t1"], consent: "yes" });
+  });
+
+  it("lee filtros combinables, orden y descarta valores inválidos", () => {
+    const p = parseGuestListParams({
+      tag: ["t1", "t2,t3"],
+      tagmode: "any",
+      consent: "0",
+      minv: "3",
+      maxv: "abc",
+      visited: "30",
+      minns: "0",
+      allergy: "gluten",
+      vip: "1",
+      sort: "visits",
+    });
+    expect(p).toMatchObject({
+      tagIds: ["t1", "t2", "t3"],
+      tagMode: "any",
+      consent: "no",
+      minVisits: 3,
+      visitedWithinDays: 30,
+      allergy: "gluten",
+      vip: true,
+      sort: "visits",
+      dir: "desc",
+    });
+    expect(p.maxVisits).toBeUndefined();
+    expect(p.minNoShows).toBeUndefined();
+    expect(parseGuestListParams({ allergy: "chocolate" }).allergy).toBeUndefined();
+    expect(parseGuestListParams({ sort: "hack" }).sort).toBeUndefined();
   });
 });
 
 describe("guestListQuery", () => {
+  it("ida y vuelta: parse(query(p)) conserva los filtros", () => {
+    const p = parseGuestListParams({ tag: ["a", "b"], tagmode: "any", minns: "2", inactive: "90", sort: "lastVisit", dir: "asc", page: "2" });
+    const qs = new URLSearchParams(guestListQuery(p).slice(1));
+    const raw: Record<string, string | string[]> = {};
+    for (const k of new Set(qs.keys())) raw[k] = qs.getAll(k);
+    expect(parseGuestListParams(raw)).toEqual(p);
+  });
+
   it("serializa filtros omitiendo valores por defecto", () => {
-    expect(guestListQuery({ q: "ana", tagId: "t1", consentOnly: true, page: 1, pageSize: 20 })).toBe(
+    expect(guestListQuery({ q: "ana", tagIds: ["t1"], consent: "yes", page: 1, pageSize: 20 })).toBe(
       "?q=ana&tag=t1&consent=1",
     );
+    expect(guestListQuery({ sort: "name", dir: "asc" })).toBe("?sort=name");
+    expect(guestListQuery({ sort: "name", dir: "desc" })).toBe("?sort=name&dir=desc");
     expect(guestListQuery({ pageSize: 20 }, { page: 3, pageSize: 50 })).toBe("?size=50&page=3");
     expect(guestListQuery({})).toBe("");
   });
@@ -47,7 +81,7 @@ describe("buildGuestListWhere", () => {
   });
 
   it("filtra por etiqueta y consentimiento", () => {
-    const where = buildGuestListWhere("v1", { tagId: "t1", consentOnly: true });
+    const where = buildGuestListWhere("v1", { tagIds: ["t1"], consent: "yes" });
     expect(where).toEqual({
       venueId: "v1",
       AND: [
@@ -57,6 +91,31 @@ describe("buildGuestListWhere", () => {
         },
       ],
     });
+  });
+
+  it("combina etiquetas (todas o alguna), visitas, inactividad y no-shows", () => {
+    const now = new Date("2026-11-21T12:00:00Z");
+    const all = buildGuestListWhere("v1", { tagIds: ["a", "b"] }, now);
+    expect(all.AND).toEqual([
+      { tagAssignments: { some: { tagId: "a" } } },
+      { tagAssignments: { some: { tagId: "b" } } },
+    ]);
+    const any = buildGuestListWhere("v1", { tagIds: ["a", "b"], tagMode: "any" }, now);
+    expect(any.AND).toEqual([{ tagAssignments: { some: { tagId: { in: ["a", "b"] } } } }]);
+    const w = buildGuestListWhere("v1", { minVisits: 2, maxVisits: 5, inactiveDays: 10, minNoShows: 1 }, now);
+    expect(w.AND).toEqual([
+      { visitCount: { gte: 2, lte: 5 } },
+      { lastVisitAt: { lt: new Date("2026-11-11T12:00:00Z") } },
+      { noShowCount: { gte: 1 } },
+    ]);
+  });
+
+  it("filtro de alergias: alérgeno concreto o cualquiera (incluido texto libre)", () => {
+    const one = buildGuestListWhere("v1", { allergy: "gluten" });
+    expect(one.AND).toEqual([{ OR: [{ preferences: { path: ["allergens"], array_contains: ["gluten"] } }] }]);
+    const any = buildGuestListWhere("v1", { allergy: "any" });
+    const or = (any.AND as Array<{ OR: unknown[] }>)[0].OR;
+    expect(or).toHaveLength(15);
   });
 
   it("busca en nombre, apellidos, email, empresa y teléfono (también solo dígitos)", () => {
