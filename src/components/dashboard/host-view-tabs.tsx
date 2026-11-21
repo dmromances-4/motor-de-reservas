@@ -10,7 +10,7 @@ import {
 } from "@/components/dashboard/status-legend";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { ServiceOccupancy } from "@/domain/reservations/occupancy";
-import { isActiveStatus } from "@/domain/reservations/status";
+import type { LiveFloor } from "@/domain/floor-plan/floor-plan-service";
 import { cn } from "@/lib/utils";
 
 type ReservationRow = {
@@ -116,12 +116,17 @@ export function HostViewTabs({
   reservations,
   occupancy = [],
   staff = [],
+  liveFloor,
+  canEditFloor = false,
 }: {
   venueId: string;
-  venueSlug?: string;
+  venueSlug: string;
   reservations: ReservationRow[];
   occupancy?: ServiceOccupancy[];
   staff?: StaffOption[];
+  /** Foto inicial del mapa en vivo (se refresca sola en el cliente). */
+  liveFloor: LiveFloor | null;
+  canEditFloor?: boolean;
 }) {
   const [tab, setTab] = useState<"timeline" | "map">("timeline");
   const [serviceFilter, setServiceFilter] = useState<string | null>(null);
@@ -187,18 +192,16 @@ export function HostViewTabs({
       <StatusLegend counts={counts} />
 
       {tab === "map" ? (
-        <HostFloorMap
-          venueId={venueId}
-          venueSlug={venueSlug}
-          reservations={visible
-            .filter((r) => r.tableNames.length === 0 && isActiveStatus(r.status))
-            .map((r) => ({
-              id: r.id,
-              guestName: r.guestName,
-              partySize: r.partySize,
-              timeLabel: r.timeLabel,
-            }))}
-        />
+        liveFloor ? (
+          <HostFloorMap
+            venueId={venueId}
+            venueSlug={venueSlug}
+            initial={liveFloor}
+            canEdit={canEditFloor}
+          />
+        ) : (
+          <p className="text-sm text-[var(--muted)]">No se ha podido cargar el plano.</p>
+        )
       ) : (
         <Card>
           <CardHeader>

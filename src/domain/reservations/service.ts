@@ -5,8 +5,14 @@ import {
 } from "@/domain/availability/fetch-context";
 import {
   calculateSlots,
+  checkTableAssignment,
+  extendSeatedOvertime,
+  getReservationRange,
+  planWalkInStay,
   validateSlotAvailable,
 } from "@/domain/availability/engine";
+import { pickServiceForInstant } from "@/domain/floor-plan/live-state";
+import { formatInTimeZone, toZonedTime } from "date-fns-tz";
 import { safeSendReservationNotification } from "@/domain/notifications/service";
 import {
   DEFAULT_COMMUNICATION_SETTINGS,
@@ -22,6 +28,7 @@ import { pushIfCompleted } from "@/domain/pos/pos-service";
 import {
   ACTIVE_RESERVATION_STATUSES,
   canTransition,
+  isActiveStatus,
   isVisitFinished,
 } from "@/domain/reservations/status";
 import { queueReservationPush } from "@/domain/push/service";
@@ -643,4 +650,260 @@ export async function getDashboardStats(venueId: string) {
   ]);
 
   return { todayCount, weekCount, byStatus, bySource };
+}
+
+// ── Mesas en sala: asignar/reasignar y walk-ins ─────────────────────────────
+
+type TxClient = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
+
+/** Reservas activas del local que pueden solaparse con `range` (con sus mesas). */
+async function activeReservationsAround(
+  db: TxClient,
+  venueId: string,
+  range: { start: Date; end: Date },
+  excludeReservationId?: string,
+) {
+  const rows = await db.reservation.findMany({
+    where: {
+      venueId,
+      status: { in: [...ACTIVE_RESERVATION_STATUSES] },
+      // Ninguna reserva dura más de un día: basta mirar 24 h hacia atrás.
+      dateTime: { lt: range.end, gt: addMinutes(range.start, -24 * 60) },
+      ...(excludeReservationId ? { id: { not: excludeReservationId } } : {}),
+    },
+    select: {
+      id: true,
+      dateTime: true,
+      partySize: true,
+      durationMinutes: true,
+      status: true,
+      tables: { select: { tableId: true } },
+    },
+  });
+  return extendSeatedOvertime(
+    rows.map((r) => ({
+      id: r.id,
+      dateTime: r.dateTime,
+      partySize: r.partySize,
+      durationMinutes: r.durationMinutes,
+      status: r.status as string,
+      tableIds: r.tables.map((t) => t.tableId),
+    })),
+    new Date(),
+  );
+}
+
+async function venueTablesFor(db: TxClient, venueId: string, tableIds: string[]) {
+  const [tables, combinations] = await Promise.all([
+    db.table.findMany({
+      where: { id: { in: tableIds }, zone: { venueId } },
+      select: { id: true, name: true, maxCapacity: true, status: true },
+    }),
+    db.tableCombination.findMany({
+      where: { zone: { venueId }, tableIds: { hasSome: tableIds } },
+      select: { id: true, tableIds: true, minCapacity: true, maxCapacity: true },
+    }),
+  ]);
+  return { tables, combinations };
+}
+
+/**
+ * Asigna o reasigna mesas a una reserva activa (también si ya tenía mesa o
+ * está sentada). Comprueba bloqueo, capacidad y solapes en la misma
+ * transacción que escribe, para no sobrevender la mesa.
+ */
+export async function assignReservationTables(
+  reservationId: string,
+  venueId: string,
+  tableIds: string[],
+) {
+  const ids = [...new Set(tableIds)];
+  return prisma.$transaction(async (tx) => {
+    const reservation = await tx.reservation.findFirst({
+      where: { id: reservationId, venueId },
+      include: { venue: { select: { bufferMinutes: true } }, tables: true },
+    });
+    if (!reservation) throw new Error("NOT_FOUND");
+    if (!isActiveStatus(reservation.status)) throw new Error("INVALID_STATUS");
+
+    const buffer = reservation.venue.bufferMinutes;
+    const range = getReservationRange(reservation.dateTime, reservation.durationMinutes, buffer);
+    const [{ tables, combinations }, others] = await Promise.all([
+      venueTablesFor(tx, venueId, ids),
+      activeReservationsAround(tx, venueId, range, reservationId),
+    ]);
+    const check = checkTableAssignment({
+      requestedIds: ids,
+      tables,
+      partySize: reservation.partySize,
+      range,
+      reservations: others,
+      bufferMinutes: buffer,
+      combinations,
+    });
+    if (!check.ok) throw new Error(check.error);
+
+    const previous = reservation.tables.map((t) => t.tableId);
+    await tx.reservationTable.deleteMany({ where: { reservationId } });
+    await tx.reservationTable.createMany({
+      data: ids.map((tableId) => ({ reservationId, tableId })),
+    });
+
+    if (reservation.status === "SEATED") {
+      // Cambio de mesa con los clientes sentados: la nueva pasa a ocupada y
+      // la anterior queda libre (si nadie más está sentado en ella).
+      const stillSeated = new Set(
+        others.filter((r) => r.status === "SEATED").flatMap((r) => r.tableIds),
+      );
+      const toFree = previous.filter((id) => !ids.includes(id) && !stillSeated.has(id));
+      if (toFree.length) {
+        await tx.table.updateMany({
+          where: { id: { in: toFree }, status: { not: "BLOCKED" } },
+          data: { status: "FREE" },
+        });
+      }
+      await tx.table.updateMany({
+        where: { id: { in: ids }, status: { not: "BLOCKED" } },
+        data: { status: "OCCUPIED" },
+      });
+    }
+
+    return { ok: true as const, tableIds: ids, previousTableIds: previous };
+  });
+}
+
+export type SeatWalkInData = {
+  venueId: string;
+  tableIds: string[];
+  partySize: number;
+  firstName?: string;
+  lastName?: string;
+  phone?: string;
+  notes?: string;
+  serviceId?: string;
+  /** Instante de referencia (tests); por defecto ahora. */
+  now?: Date;
+};
+
+/**
+ * Sienta a clientes sin reserva (walk-in) en una o varias mesas libres. La
+ * estancia dura lo que marque el local para ese grupo, acortada si la mesa
+ * tiene otra reserva más tarde; si ya hay alguien o queda muy poco, falla.
+ */
+export async function seatWalkIn(data: SeatWalkInData) {
+  const now = new Date(data.now ?? Date.now());
+  now.setSeconds(0, 0);
+  if (!Number.isInteger(data.partySize) || data.partySize < 1 || data.partySize > 100) {
+    throw new Error("INVALID_PARTY_SIZE");
+  }
+  const venue = await prisma.venue.findUnique({
+    where: { id: data.venueId },
+    include: {
+      services: {
+        where: { isActive: true },
+        include: { schedules: true },
+        orderBy: { sortOrder: "asc" },
+      },
+    },
+  });
+  if (!venue) throw new Error("VENUE_NOT_FOUND");
+
+  const local = toZonedTime(now, venue.timezone);
+  const service =
+    venue.services.find((s) => s.id === data.serviceId) ??
+    pickServiceForInstant(
+      venue.services,
+      local.getDay(),
+      local.getHours() * 60 + local.getMinutes(),
+    ) ??
+    venue.services[0];
+  if (!service) throw new Error("SERVICE_NOT_FOUND");
+
+  const desired = resolveDurationMinutes(
+    parseDurationRules(venue.durationRules),
+    data.partySize,
+    service.durationMinutes,
+  );
+  const ids = [...new Set(data.tableIds)];
+
+  const created = await prisma.$transaction(async (tx) => {
+    const range = getReservationRange(now, desired, venue.bufferMinutes);
+    const [{ tables, combinations }, others] = await Promise.all([
+      venueTablesFor(tx, venue.id, ids),
+      activeReservationsAround(tx, venue.id, range),
+    ]);
+    const stay = planWalkInStay({
+      tableIds: ids,
+      now,
+      desiredMinutes: desired,
+      reservations: others,
+      bufferMinutes: venue.bufferMinutes,
+    });
+    if (!stay.ok) throw new Error(stay.error);
+    const check = checkTableAssignment({
+      requestedIds: ids,
+      tables,
+      partySize: data.partySize,
+      range: getReservationRange(now, stay.durationMinutes, venue.bufferMinutes),
+      reservations: others,
+      bufferMinutes: venue.bufferMinutes,
+      combinations,
+    });
+    if (!check.ok) throw new Error(check.error);
+
+    const phone = data.phone?.trim() || undefined;
+    let guest = phone
+      ? await tx.guest.findFirst({ where: { venueId: venue.id, phone } })
+      : null;
+    if (!guest) {
+      guest = await tx.guest.create({
+        data: {
+          venueId: venue.id,
+          firstName: data.firstName?.trim() || "Sin reserva",
+          lastName: data.lastName?.trim() || undefined,
+          phone,
+        },
+      });
+    }
+    await tx.guest.update({
+      where: { id: guest.id },
+      data: { visitCount: { increment: 1 } },
+    });
+
+    const reservation = await tx.reservation.create({
+      data: {
+        venueId: venue.id,
+        serviceId: service.id,
+        guestId: guest.id,
+        dateTime: now,
+        partySize: data.partySize,
+        durationMinutes: stay.durationMinutes,
+        status: "SEATED",
+        source: "WALK_IN",
+        notes: data.notes?.trim() || undefined,
+        statusHistory: {
+          create: {
+            fromStatus: null,
+            toStatus: "SEATED",
+            note: stay.shortened
+              ? `Walk-in sentado (estancia acortada a ${stay.durationMinutes} min por la siguiente reserva)`
+              : "Walk-in sentado",
+          },
+        },
+        tables: { create: ids.map((tableId) => ({ tableId })) },
+      },
+      include: { guest: true },
+    });
+    await tx.table.updateMany({
+      where: { id: { in: ids }, status: { not: "BLOCKED" } },
+      data: { status: "OCCUPIED" },
+    });
+    return { reservation, shortened: stay.shortened, durationMinutes: stay.durationMinutes };
+  });
+
+  return {
+    ...created,
+    serviceName: service.name,
+    timeLabel: formatInTimeZone(now, venue.timezone, "HH:mm"),
+  };
 }

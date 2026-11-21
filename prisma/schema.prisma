@@ -386,8 +386,49 @@ model Zone {
   backgroundUrl String?
   venue         Venue   @relation(fields: [venueId], references: [id], onDelete: Cascade)
   tables        Table[]
+  elements      FloorElement[]
+  combinations  TableCombination[]
 
   @@index([venueId])
+}
+
+/// Elemento decorativo del plano (pared, barra, puerta, columna…). No es reservable.
+model FloorElement {
+  id       String           @id @default(cuid())
+  zoneId   String
+  kind     FloorElementKind
+  label    String?
+  posX     Float            @default(0)
+  posY     Float            @default(0)
+  width    Float            @default(80)
+  height   Float            @default(20)
+  rotation Int              @default(0)
+  zone     Zone             @relation(fields: [zoneId], references: [id], onDelete: Cascade)
+
+  @@index([zoneId])
+}
+
+enum FloorElementKind {
+  WALL
+  BAR
+  DOOR
+  COLUMN
+  PLANT
+  LABEL
+}
+
+/// Mesas que se pueden unir para un grupo, con su capacidad conjunta.
+model TableCombination {
+  id          String   @id @default(cuid())
+  zoneId      String
+  name        String
+  minCapacity Int      @default(1)
+  maxCapacity Int
+  /// Ids de `Table` de la misma zona (se sanean al guardar el plano).
+  tableIds    String[]
+  zone        Zone     @relation(fields: [zoneId], references: [id], onDelete: Cascade)
+
+  @@index([zoneId])
 }
 
 model Table {

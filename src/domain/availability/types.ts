@@ -6,6 +6,7 @@ export type TimeRange = {
 };
 
 export type ExistingReservation = {
+  id?: string;
   dateTime: Date;
   partySize: number;
   durationMinutes: number;
@@ -34,6 +35,14 @@ export type TableInfo = {
   status: string;
   /** false = reservada para walk-in/teléfono: no se ofrece online. */
   onlineBookable?: boolean;
+};
+
+/** Mesas que se pueden unir para un grupo (plano de sala). */
+export type TableCombinationInfo = {
+  id: string;
+  tableIds: string[];
+  minCapacity: number;
+  maxCapacity: number;
 };
 
 export type VenueAvailabilityConfig = {
@@ -81,6 +90,8 @@ export type AvailabilityInput = {
   existingReservations: ExistingReservation[];
   blocks: AvailabilityBlock[];
   tables?: TableInfo[];
+  /** Combinaciones de mesas: se usan si ninguna mesa sola encaja con el grupo. */
+  combinations?: TableCombinationInfo[];
   isClosed?: boolean;
   /** Horario especial del día (excepción de calendario). */
   scheduleOverride?: ScheduleOverride;
