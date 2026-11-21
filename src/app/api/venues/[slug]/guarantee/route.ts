@@ -45,7 +45,10 @@ export async function POST(request: NextRequest, { params }: Params) {
           : message === "STRIPE_NOT_CONFIGURED"
             ? 503
             : 500;
-    if (status === 500) console.error("[guarantee]", error);
+    if (status === 500) {
+      console.error("[guarantee]", error);
+      return NextResponse.json({ error: "PAYMENT_ERROR" }, { status });
+    }
     return NextResponse.json({ error: message }, { status });
   }
 }

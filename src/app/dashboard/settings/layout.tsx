@@ -27,7 +27,7 @@ export default async function SettingsLayout({ children }: { children: React.Rea
       </div>
       {!ctx.access.canEdit && <ReadOnlyBanner />}
       <div className="grid gap-6 lg:grid-cols-[230px_minmax(0,1fr)]">
-        <aside>
+        <aside className="min-w-0">
           <SettingsNav />
         </aside>
         <div className="min-w-0">{children}</div>

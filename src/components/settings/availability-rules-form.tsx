@@ -175,7 +175,7 @@ export function AvailabilityRulesForm({
           {v.services.length === 0 ? (
             <p className="text-sm text-[var(--muted)]">Crea primero un servicio en Horarios y turnos.</p>
           ) : (
-            <div className="overflow-x-auto rounded-xl border border-[var(--line)]">
+            <div className="relative overflow-x-auto rounded-xl border border-[var(--line)]">
               <table className="w-full min-w-[560px] text-sm">
                 <thead className="bg-[var(--bg-2)] text-left text-xs text-[var(--muted)]">
                   <tr>

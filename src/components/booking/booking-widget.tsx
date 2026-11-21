@@ -454,7 +454,7 @@ export function BookingWidget({
           {step === 2 && (
             <div className="space-y-4">
               <p className="text-sm">
-                <span className="font-medium capitalize">{fmtDate(`${date}T12:00:00Z`)}</span>
+                <span className="inline-block font-medium first-letter:uppercase">{fmtDate(`${date}T12:00:00Z`)}</span>
                 {service ? ` · ${service.name}` : ""}
                 <br />
                 <span className="opacity-70">{t.availableFor(partySize)}</span>
@@ -545,7 +545,7 @@ export function BookingWidget({
               }}
             >
               <p className="rounded-[var(--w-radius)] bg-black/5 px-3 py-2 text-sm font-medium">
-                <span className="capitalize">{fmtDate(selectedSlot)}</span> · {fmtTime(selectedSlot)} · {t.guestsCount(partySize)}
+                <span className="inline-block first-letter:uppercase">{fmtDate(selectedSlot)}</span> · {fmtTime(selectedSlot)} · {t.guestsCount(partySize)}
               </p>
               {guarantee.required && guarantee.mode === "DEPOSIT" && (
                 <p className="rounded-[var(--w-radius)] bg-amber-50 px-3 py-2 text-sm text-amber-900">
@@ -713,7 +713,7 @@ export function BookingWidget({
           {step === 4 && confirmation && (
             <div className="space-y-3 py-4 text-center" role="status">
               <p className="text-lg font-semibold text-emerald-700">{confirmation.pending ? t.requested : t.confirmed}</p>
-              <p className="text-sm capitalize">
+              <p className="text-sm first-letter:uppercase">
                 {fmtDate(confirmation.dateTime)} · {fmtTime(confirmation.dateTime)}
               </p>
               <p className="text-sm">

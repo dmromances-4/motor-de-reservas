@@ -288,7 +288,7 @@ export function WidgetConfigurator({
         </SettingsSection>
       </div>
 
-      <div className="min-w-0">
+      <div className="order-first min-w-0 2xl:order-none">
         <div className="space-y-3 2xl:sticky 2xl:top-24">
           <div className="flex items-center justify-between">
             <p className="font-display text-sm font-semibold text-[var(--ink)]">Vista previa en vivo</p>

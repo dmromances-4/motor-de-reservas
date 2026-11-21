@@ -224,7 +224,7 @@ export function ExceptionsCalendar({
               <ChevronRight className="h-4 w-4" />
             </Button>
           </div>
-          <div role="grid" aria-label={`Calendario de ${MONTHS[month]} ${year}`} className="grid grid-cols-7 gap-1">
+          <div role="grid" aria-label={`Calendario de ${MONTHS[month]} ${year}`} className="grid grid-cols-[repeat(7,minmax(0,1fr))] gap-1">
             {WEEK_ORDER.map((d) => (
               <div key={d} role="columnheader" className="pb-1 text-center text-xs font-medium text-[var(--muted)]">
                 {DAY_SHORT[d]}
@@ -249,7 +249,7 @@ export function ExceptionsCalendar({
                     setBlock(null);
                   }}
                   className={cn(
-                    "flex min-h-[4.5rem] flex-col items-stretch gap-0.5 rounded-lg border p-1 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--teal)]",
+                    "flex min-h-[4.5rem] min-w-0 flex-col items-stretch gap-0.5 rounded-lg border p-1 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--teal)]",
                     isSelected ? "border-[var(--ink)] bg-[var(--bg-2)]" : "border-[var(--line)] hover:border-[var(--line-strong)]",
                     !open && "bg-zinc-50 text-[var(--muted-2)]",
                   )}
@@ -289,7 +289,7 @@ export function ExceptionsCalendar({
         </div>
 
         <div className="space-y-4 rounded-xl border border-[var(--line)] p-4">
-          <p className="font-display text-sm font-semibold capitalize text-[var(--ink)]">{selectedLabel}</p>
+          <p className="font-display text-sm font-semibold text-[var(--ink)] first-letter:uppercase">{selectedLabel}</p>
           {selectedEntries.exceptions.length === 0 && selectedEntries.blocks.length === 0 && (
             <p className="text-sm text-[var(--muted)]">
               Sin excepciones: se aplica el horario semanal{weekdayOpen(selected) ? "." : " (cerrado ese día)."}

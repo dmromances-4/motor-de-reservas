@@ -68,7 +68,7 @@ function WeekOverview({ services }: { services: ServiceView[] }) {
   const active = services.filter((s) => s.isActive);
   const hours = [8, 11, 14, 17, 20, 23, 2];
   return (
-    <div className="overflow-x-auto">
+    <div className="relative overflow-x-auto">
       <div className="min-w-[560px]" role="table" aria-label="Resumen semanal de servicios">
         <div className="mb-1 ml-12 flex justify-between text-[0.65rem] text-[var(--muted-2)]" aria-hidden>
           {hours.map((h) => (
@@ -291,7 +291,7 @@ function ServiceCard({
 
         <div>
           <p className="mb-2 text-sm font-medium text-[var(--ink)]">Franjas por día</p>
-          <div className="overflow-x-auto rounded-xl border border-[var(--line)]">
+          <div className="relative overflow-x-auto rounded-xl border border-[var(--line)]">
             <table className="w-full min-w-[620px] text-sm">
               <thead className="bg-[var(--bg-2)] text-left text-xs text-[var(--muted)]">
                 <tr>
