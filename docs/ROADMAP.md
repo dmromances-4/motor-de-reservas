@@ -23,6 +23,15 @@ Hecho (2026-11-20): estados de sala + "Atendido por" + ocupación por turno, 9 c
 - Fase 2 (opcional): OAuth con la API de Business Profile para verificar que el usuario gestiona la ficha y sincronizar horarios/cierres; enlace "Reservar" de Google apuntando al widget.
 - Requiere `GOOGLE_MAPS_API_KEY` con Places API (New) habilitada.
 
+### 4. Integración con Bookline (agente de voz y WhatsApp)
+- Objetivo: que los restaurantes que usan Bookline (asistente IA de voz/WhatsApp para hostelería) puedan usar nuestro motor como su plataforma de reservas, igual que hoy hacen con CoverManager, TheFork, ResDiary o Zenchef.
+- Documentación: https://docs.bookline.ai/. API REST `https://api.bookline.ai/v1` (OpenAPI en `/v1/openapi.json`), autenticación con cabecera `apikey: bk_live_...` y scopes `ámbito:read|write`; paginación por cursor.
+- La API pública es sobre todo de lectura (reservas, llamadas, chats, contactos, locales) y no documenta webhooks ni endpoints de disponibilidad o creación de reservas. Sus integraciones con plataformas de reservas están en https://docs.bookline.ai/integrations/booking-platforms/.
+- Pasos:
+  1. Contactar con Bookline (soporte@bookline.ai) para entrar como plataforma de reservas: qué contrato esperan de nuestro lado (consultar disponibilidad, crear/modificar/cancelar reservas, webhooks).
+  2. Exponerlo sobre nuestra API pública `/api/v1` + API keys + webhooks firmados (rama `feat/v2-api`), respetando el motor de disponibilidad (`availability/engine.ts`) y marcando las reservas con su canal de origen (voz / WhatsApp).
+  3. Opcional: importar desde su API (`GET /v1/bookings`, `/v1/contacts`) para unificar el CRM y medir reservas por canal en analítica.
+
 ## Pendiente técnico
 - Traducción al inglés (i18n) de toda la UI.
 - Pantalla de ajustes para `Venue.groupRequestMinPartySize` (hoy manda el umbral de Comunicaciones; la columna de Venue es solo respaldo) — o eliminar la columna.
