@@ -6,6 +6,7 @@ import type {
   AvailabilityInput,
   AvailabilitySlot,
   ExistingReservation,
+  TableCombinationInfo,
   TimeRange,
 } from "./types";
 import { resolveDurationMinutes } from "./rules";
@@ -74,16 +75,14 @@ export function isBlocked(
   );
 }
 
-export function findAvailableTables(
+/** Mesas ocupadas por alguna reserva activa que se solapa con el slot. */
+function reservedTablesInRange(
   slotStart: Date,
   slotEnd: Date,
-  partySize: number,
   reservations: ExistingReservation[],
-  tables: NonNullable<AvailabilityInput["tables"]>,
   bufferMinutes: number,
-): string[] | null {
-  const reservedTableIds = new Set<string>();
-
+): Set<string> {
+  const reserved = new Set<string>();
   for (const reservation of reservations) {
     if (!ACTIVE_STATUSES.has(reservation.status)) continue;
     const range = getReservationRange(
@@ -92,19 +91,72 @@ export function findAvailableTables(
       bufferMinutes,
     );
     if (!rangesOverlap({ start: slotStart, end: slotEnd }, range)) continue;
-    reservation.tableIds?.forEach((id) => reservedTableIds.add(id));
+    reservation.tableIds?.forEach((id) => reserved.add(id));
   }
+  return reserved;
+}
 
-  const available = tables.filter(
-    (table) =>
-      table.status !== "BLOCKED" &&
-      table.minCapacity <= partySize &&
-      table.maxCapacity >= partySize &&
-      !reservedTableIds.has(table.id),
+/**
+ * Combinaciones libres para el grupo: todas sus mesas están en `tables`
+ * (ya filtradas por canal), sin bloquear y sin reserva solapada. Ordenadas
+ * de menor a mayor capacidad para no desperdiciar plazas.
+ */
+export function listAvailableCombinationsForSlot(
+  slotStart: Date,
+  slotEnd: Date,
+  partySize: number,
+  reservations: ExistingReservation[],
+  tables: NonNullable<AvailabilityInput["tables"]>,
+  combinations: TableCombinationInfo[],
+  bufferMinutes: number,
+): TableCombinationInfo[] {
+  if (combinations.length === 0) return [];
+  const reserved = reservedTablesInRange(slotStart, slotEnd, reservations, bufferMinutes);
+  const usable = new Map(tables.map((t) => [t.id, t]));
+  return combinations
+    .filter(
+      (c) =>
+        c.tableIds.length >= 2 &&
+        c.minCapacity <= partySize &&
+        c.maxCapacity >= partySize &&
+        c.tableIds.every((id) => {
+          const table = usable.get(id);
+          return table !== undefined && table.status !== "BLOCKED" && !reserved.has(id);
+        }),
+    )
+    .sort((a, b) => a.maxCapacity - b.maxCapacity || a.tableIds.length - b.tableIds.length);
+}
+
+export function findAvailableTables(
+  slotStart: Date,
+  slotEnd: Date,
+  partySize: number,
+  reservations: ExistingReservation[],
+  tables: NonNullable<AvailabilityInput["tables"]>,
+  bufferMinutes: number,
+  combinations: TableCombinationInfo[] = [],
+): string[] | null {
+  const available = listAvailableTablesForSlot(
+    slotStart,
+    slotEnd,
+    partySize,
+    reservations,
+    tables,
+    bufferMinutes,
   );
+  if (available.length > 0) return [available[0].id];
 
-  if (available.length === 0) return null;
-  return [available[0].id];
+  // Ninguna mesa sola encaja: probar mesas que se unen para grupos.
+  const combo = listAvailableCombinationsForSlot(
+    slotStart,
+    slotEnd,
+    partySize,
+    reservations,
+    tables,
+    combinations,
+    bufferMinutes,
+  )[0];
+  return combo ? [...combo.tableIds] : null;
 }
 
 /** All single tables that fit partySize and are free for the slot (for agent optimizer). */
@@ -116,19 +168,7 @@ export function listAvailableTablesForSlot(
   tables: NonNullable<AvailabilityInput["tables"]>,
   bufferMinutes: number,
 ): NonNullable<AvailabilityInput["tables"]> {
-  const reservedTableIds = new Set<string>();
-
-  for (const reservation of reservations) {
-    if (!ACTIVE_STATUSES.has(reservation.status)) continue;
-    const range = getReservationRange(
-      reservation.dateTime,
-      reservation.durationMinutes,
-      bufferMinutes,
-    );
-    if (!rangesOverlap({ start: slotStart, end: slotEnd }, range)) continue;
-    reservation.tableIds?.forEach((id) => reservedTableIds.add(id));
-  }
-
+  const reservedTableIds = reservedTablesInRange(slotStart, slotEnd, reservations, bufferMinutes);
   return tables.filter(
     (table) =>
       table.status !== "BLOCKED" &&
@@ -274,6 +314,7 @@ export function calculateSlots(input: AvailabilityInput): AvailabilitySlot[] {
               existingReservations,
               candidateTables,
               venue.bufferMinutes,
+              input.combinations,
             )
           : null;
         if (tableIds) {

@@ -42,7 +42,7 @@ export async function buildAvailabilityInput(
       },
       closureExceptions: { where: { date: dayDate } },
       availabilityBlocks: true,
-      zones: { include: { tables: true } },
+      zones: { include: { tables: true, combinations: true } },
     },
   });
 
@@ -93,6 +93,10 @@ export async function buildAvailabilityInput(
     venue.capacityMode === "tables"
       ? venue.zones.flatMap((z) => z.tables)
       : undefined;
+  const combinations =
+    venue.capacityMode === "tables"
+      ? venue.zones.flatMap((z) => z.combinations)
+      : undefined;
 
   return {
     date: params.date,
@@ -128,6 +132,7 @@ export async function buildAvailabilityInput(
       maxReservationsPerSlot: service.maxReservationsPerSlot,
     },
     existingReservations: reservations.map((r) => ({
+      id: r.id,
       dateTime: r.dateTime,
       partySize: r.partySize,
       durationMinutes: r.durationMinutes,
@@ -144,6 +149,12 @@ export async function buildAvailabilityInput(
       maxCapacity: t.maxCapacity,
       status: t.status,
       onlineBookable: t.onlineBookable,
+    })),
+    combinations: combinations?.map((c) => ({
+      id: c.id,
+      tableIds: c.tableIds,
+      minCapacity: c.minCapacity,
+      maxCapacity: c.maxCapacity,
     })),
   };
 }

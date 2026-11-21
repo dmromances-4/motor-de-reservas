@@ -37,6 +37,14 @@ export type TableInfo = {
   onlineBookable?: boolean;
 };
 
+/** Mesas que se pueden unir para un grupo (plano de sala). */
+export type TableCombinationInfo = {
+  id: string;
+  tableIds: string[];
+  minCapacity: number;
+  maxCapacity: number;
+};
+
 export type VenueAvailabilityConfig = {
   timezone: string;
   capacityMode: "simple" | "tables";
@@ -82,6 +90,8 @@ export type AvailabilityInput = {
   existingReservations: ExistingReservation[];
   blocks: AvailabilityBlock[];
   tables?: TableInfo[];
+  /** Combinaciones de mesas: se usan si ninguna mesa sola encaja con el grupo. */
+  combinations?: TableCombinationInfo[];
   isClosed?: boolean;
   /** Horario especial del día (excepción de calendario). */
   scheduleOverride?: ScheduleOverride;
