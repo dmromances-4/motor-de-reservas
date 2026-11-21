@@ -190,7 +190,7 @@ export function TeamPanel({
                 >
                   {initials(m.name) || "·"}
                 </span>
-                <div className="min-w-0 flex-1">
+                <div className="min-w-[11rem] flex-1">
                   <p className="flex items-center gap-1.5 truncate text-sm font-medium text-[var(--ink)]">
                     {m.name}
                     {isSelf && <span className="text-xs font-normal text-[var(--muted)]">(tú)</span>}
@@ -286,7 +286,7 @@ export function TeamPanel({
               {invitations.map((inv) => (
                 <li key={inv.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
                   <Mail className="h-4 w-4 shrink-0 text-[var(--muted)]" aria-hidden />
-                  <div className="min-w-0 flex-1">
+                  <div className="min-w-[11rem] flex-1">
                     <p className="truncate text-sm font-medium text-[var(--ink)]">{inv.email}</p>
                     <p className="flex flex-wrap items-center gap-1 text-xs text-[var(--muted)]">
                       {ROLE_LABELS[inv.role]}

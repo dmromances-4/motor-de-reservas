@@ -136,7 +136,6 @@ export default async function InvitePage({
           enabled={googleEnabled}
           inviteToken={token}
           callbackUrl="/dashboard"
-          label={`Continuar con Google (${inv.email})`}
         />
         <InviteSignupForm token={token} email={inv.email} />
       </div>

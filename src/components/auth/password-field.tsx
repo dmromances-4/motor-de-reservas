@@ -85,7 +85,7 @@ export function PasswordField({
                 />
               ))}
             </div>
-            <span className="w-20 text-right text-xs font-medium text-[var(--muted)]" aria-live="polite">
+            <span className="shrink-0 whitespace-nowrap text-right text-xs font-medium text-[var(--muted)]" aria-live="polite">
               {strength.label ? `Fuerza: ${strength.label.toLowerCase()}` : ""}
             </span>
           </div>
@@ -95,7 +95,7 @@ export function PasswordField({
                 key={r.id}
                 className={cn("flex items-center gap-1.5", r.met ? "text-emerald-700" : "text-[var(--muted)]")}
               >
-                {r.met ? <Check className="h-3.5 w-3.5" aria-hidden /> : <X className="h-3.5 w-3.5" aria-hidden />}
+                {r.met ? <Check className="h-3.5 w-3.5 shrink-0" aria-hidden /> : <X className="h-3.5 w-3.5 shrink-0" aria-hidden />}
                 <span>
                   {r.label}
                   <span className="sr-only">{r.met ? " (cumplido)" : " (pendiente)"}</span>
