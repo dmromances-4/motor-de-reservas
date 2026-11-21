@@ -70,7 +70,7 @@ describe("resolveGoogleSignIn", () => {
     expect(m.accountCreate).not.toHaveBeenCalled();
   });
 
-  it("usuario con contraseña y mismo email: vincula sin duplicar y marca el email verificado", async () => {
+  it("usuario con contraseña y email sin verificar: vincula sin duplicar, verifica el email y anula la contraseña previa", async () => {
     m.findUserByEmail.mockResolvedValue({ id: "u-pw", email: "ana@gmail.com", emailVerified: null });
     const res = await resolveGoogleSignIn(profile(), intent({ zone: "diner" }));
     expect(res).toEqual({ ok: true, userId: "u-pw", created: false, linked: true });
@@ -78,8 +78,21 @@ describe("resolveGoogleSignIn", () => {
     expect(m.accountCreate).toHaveBeenCalledWith({
       data: { userId: "u-pw", type: "oidc", provider: "google", providerAccountId: "g-1", email: "ana@gmail.com" },
     });
-    expect(m.userUpdate).toHaveBeenCalledWith({ where: { id: "u-pw" }, data: { emailVerified: expect.any(Date) } });
+    // Quien registró la cuenta con ese email (quizá ajeno) pierde el acceso
+    // por contraseña y sus sesiones abiertas caducan.
+    expect(m.userUpdate).toHaveBeenCalledWith({
+      where: { id: "u-pw" },
+      data: { emailVerified: expect.any(Date), passwordHash: null, passwordChangedAt: expect.any(Date) },
+    });
     expect(m.userCreate).not.toHaveBeenCalled();
+  });
+
+  it("usuario con email ya verificado: vincula sin tocar su contraseña", async () => {
+    m.findUserByEmail.mockResolvedValue({ id: "u-ver", email: "ana@gmail.com", emailVerified: new Date("2026-01-01") });
+    const res = await resolveGoogleSignIn(profile(), intent({ zone: "staff" }));
+    expect(res).toEqual({ ok: true, userId: "u-ver", created: false, linked: true });
+    expect(m.accountCreate).toHaveBeenCalled();
+    expect(m.userUpdate).not.toHaveBeenCalled();
   });
 
   it("usuario nuevo desde la zona de comensal → DINER con bono de alta", async () => {

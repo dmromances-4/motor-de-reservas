@@ -13,6 +13,7 @@ export type SecurityEvent =
   | "google.linked"
   | "google.unlinked"
   | "google.rejected"
+  | "google.password_revoked"
   | "password.reset_requested"
   | "password.reset_rate_limited"
   | "password.reset_completed"

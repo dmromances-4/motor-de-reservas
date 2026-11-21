@@ -118,10 +118,17 @@ export async function resolveGoogleSignIn(
     if (byEmail) {
       await linkAccount(byEmail.id, profile, email);
       if (!byEmail.emailVerified) {
+        // El alta con contraseña no verifica el email: quien creó esta cuenta
+        // pudo usar un email ajeno. Google acaba de demostrar quién es el dueño
+        // real, así que anulamos la contraseña previa y cerramos las demás
+        // sesiones (passwordChangedAt). El dueño puede crear una nueva desde
+        // "Mi cuenta" o con "¿Has olvidado tu contraseña?".
+        const now = new Date();
         await prisma.user.update({
           where: { id: byEmail.id },
-          data: { emailVerified: new Date() },
+          data: { emailVerified: now, passwordHash: null, passwordChangedAt: now },
         });
+        securityLog("google.password_revoked", { userId: byEmail.id, email, detail: "unverified_email_link" });
       }
       userId = byEmail.id;
       linked = true;
