@@ -44,6 +44,15 @@ Hecho (2026-11-20): estados de sala + "Atendido por" + ocupación por turno, 9 c
 - Dependencias: proyecto de Google Cloud `motor-de-reservas-515415` (ya creado, con OAuth), API pública/webhooks de la rama `feat/v2-api`, y requisitos de calidad de Google (disponibilidad fiable, políticas de cancelación claras).
 - Primer paso: solicitar el alta como partner de Reserve with Google / Actions Center y, mientras, implementar el nivel 1.
 
+### 6. Resistencia a los bloqueos de IPs de Cloudflare (LaLiga) — antes de abrir a restaurantes reales
+- Problema (visto el 2026-11-21, sábado noche): durante los partidos, operadores españoles bloquean rangos enteros de IPs de Cloudflare por órdenes de LaLiga contra el fútbol pirata. Las IPs de `malesinfluencies.com` (188.114.96.5/97.5) dejan de responder y **ni la web, ni el panel, ni el widget de reservas cargan** para clientes de esos operadores, aunque la app y el túnel funcionen bien (por otra IP de Cloudflare, p. ej. 104.21.0.1, carga).
+- Impacto: un restaurante pierde reservas justo en horas punta de fin de semana; mala imagen del producto.
+- Opciones a valorar:
+  1. **Dominio propio del producto** y servir el widget público y la API de disponibilidad desde un proveedor/CDN con IPs no compartidas con el resto de Cloudflare (o un plan de Cloudflare con IPs dedicadas).
+  2. **Origen de respaldo fuera de Cloudflare** (otra CDN o un VPS con IP propia) para `/book/*`, `/api/availability` y `/api/reservations`, con conmutación por DNS si se detecta el bloqueo.
+  3. **Monitorización**: comprobación periódica desde una red española (p. ej. el propio homelab con `curl --resolve` a las IPs del dominio) que avise cuando empiece un bloqueo.
+- Diagnóstico rápido: `curl --resolve reservas.malesinfluencies.com:443:104.21.0.1 https://reservas.malesinfluencies.com/login` → si da 200 y por las IPs del DNS no conecta, es bloqueo del operador.
+
 ## Pendiente técnico
 - Traducción al inglés (i18n) de toda la UI.
 - Pantalla de ajustes para `Venue.groupRequestMinPartySize` (hoy manda el umbral de Comunicaciones; la columna de Venue es solo respaldo) — o eliminar la columna.
