@@ -680,7 +680,7 @@ function Stat({ label, value, tone }: { label: string; value: number | string; t
   return (
     <div className="rounded-xl border border-[var(--line)] bg-[var(--surface)] px-3 py-2">
       <dt className="flex items-center gap-1.5 text-xs text-[var(--muted)]">
-        <span className={cn("h-2 w-2 rounded-full", dot)} />
+        <span className={cn("h-2 w-2 shrink-0 rounded-full", dot)} />
         {label}
       </dt>
       <dd className="font-display text-xl font-bold tabular-nums text-[var(--ink)]">{value}</dd>

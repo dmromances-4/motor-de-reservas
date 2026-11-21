@@ -200,7 +200,8 @@ export function FloorElementShape({
 /** Calcula el zoom que hace caber el plano en el ancho del contenedor. */
 export function computeFit(container: HTMLElement | null, layoutWidth: number, max = 1.4) {
   if (!container) return 1;
-  const width = container.clientWidth - 2;
+  // Margen para el borde del lienzo y una posible barra de desplazamiento.
+  const width = container.clientWidth - 6;
   if (width <= 0) return 1;
-  return Math.max(0.25, Math.min(max, Math.round((width / layoutWidth) * 100) / 100));
+  return Math.max(0.25, Math.min(max, Math.floor((width / layoutWidth) * 100) / 100));
 }
