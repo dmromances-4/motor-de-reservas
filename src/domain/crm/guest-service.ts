@@ -20,6 +20,7 @@ import {
 import { ensureTagsByName } from "./tag-service";
 import { serializeCsv } from "./csv";
 import { consentEvent } from "./guest-events";
+import { GUEST_LANGUAGES } from "./languages";
 import { parsePreferences, ALLERGENS } from "./preferences";
 
 export class GuestError extends Error {}
@@ -53,7 +54,7 @@ export const guestInputSchema = z.object({
   notes: optionalText(2000),
   allergies: optionalText(500),
   preferredLanguage: z
-    .enum(["es", "ca", "en", "fr", "de", "it", "pt"])
+    .enum(GUEST_LANGUAGES)
     .optional()
     .nullable()
     .transform((v) => v ?? null),

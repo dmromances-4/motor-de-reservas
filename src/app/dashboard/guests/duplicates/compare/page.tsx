@@ -6,7 +6,7 @@ import { getCrmAccess } from "@/lib/crm-access";
 import { NoVenue } from "@/components/dashboard/no-venue";
 import { MergeCompare, type CompareGuest } from "@/components/dashboard/guests/merge-compare";
 import { DismissDuplicateButton } from "@/components/dashboard/guests/dismiss-duplicate-button";
-import { LANGUAGE_LABELS } from "@/components/dashboard/guests/guest-form-dialog";
+import { languageLabel } from "@/domain/crm/languages";
 import { loadMergeComparison } from "@/domain/crm/merge-service";
 import { isPlaceholderEmail } from "@/domain/communications/rules";
 
@@ -26,7 +26,7 @@ function toCompare(g: Loaded): CompareGuest {
       email: g.email && !isPlaceholderEmail(g.email) ? g.email : null,
       phone: g.phone,
       company: g.company,
-      preferredLanguage: g.preferredLanguage ? (LANGUAGE_LABELS[g.preferredLanguage] ?? g.preferredLanguage) : null,
+      preferredLanguage: languageLabel(g.preferredLanguage),
       birthday: dayLabel(g.birthday),
       anniversary: dayLabel(g.anniversary),
     },

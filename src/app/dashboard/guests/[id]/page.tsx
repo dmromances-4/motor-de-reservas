@@ -17,7 +17,8 @@ import { getActiveVenueId } from "@/lib/venue-context";
 import { getCrmAccess } from "@/lib/crm-access";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { NoVenue } from "@/components/dashboard/no-venue";
-import { GuestFormDialog, LANGUAGE_LABELS } from "@/components/dashboard/guests/guest-form-dialog";
+import { GuestFormDialog } from "@/components/dashboard/guests/guest-form-dialog";
+import { languageLabel } from "@/domain/crm/languages";
 import { DeleteGuestButton } from "@/components/dashboard/guests/delete-guest-button";
 import { TagChip } from "@/components/dashboard/guests/modal";
 import { GuestAvatar } from "@/components/dashboard/guests/guest-avatar";
@@ -205,7 +206,7 @@ export default async function GuestDetailPage({ params }: { params: Promise<{ id
                 {guest.preferredLanguage && (
                   <li className="flex items-center gap-1.5">
                     <Globe className="h-4 w-4 text-[var(--muted-2)]" aria-hidden />
-                    {LANGUAGE_LABELS[guest.preferredLanguage] ?? guest.preferredLanguage}
+                    {languageLabel(guest.preferredLanguage)}
                   </li>
                 )}
                 {guest.birthday && (

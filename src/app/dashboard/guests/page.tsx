@@ -157,14 +157,14 @@ export default async function GuestsPage({
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button asChild variant="ghost" size="sm">
+          <Button asChild variant="ghost">
             <Link href="/dashboard/guests/auto-tags">
               <Sparkles className="h-4 w-4" aria-hidden /> Etiquetas automáticas
             </Link>
           </Button>
           {access.canManage && (
             <>
-              <Button asChild variant="ghost" size="sm">
+              <Button asChild variant="ghost">
                 <Link href="/dashboard/guests/duplicates">
                   <Copy className="h-4 w-4" aria-hidden /> Duplicados
                 </Link>
@@ -174,13 +174,13 @@ export default async function GuestsPage({
                   .filter((t) => !t.autoRule)
                   .map((t) => ({ id: t.id, name: t.name, color: t.color, guestCount: t._count.assignments }))}
               />
-              <Button asChild variant="outline" size="sm">
+              <Button asChild variant="outline">
                 <a href={`/dashboard/guests/export${filterQuery}`} download>
                   Descargar CSV
                 </a>
               </Button>
               <GuestImportDialog />
-              <GuestFormDialog tags={manualTags} triggerLabel="Añadir cliente" triggerSize="sm" />
+              <GuestFormDialog tags={manualTags} triggerLabel="Añadir cliente" />
             </>
           )}
         </div>

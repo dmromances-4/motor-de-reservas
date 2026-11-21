@@ -1,11 +1,25 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
-import { CalendarPlus, Crown, Loader2, Search, ShieldAlert, UserPlus } from "lucide-react";
-import { bookingContextAction, quickSearchGuestsAction } from "@/app/actions/guest-crm";
+import {
+  CalendarPlus,
+  Crown,
+  Loader2,
+  Search,
+  ShieldAlert,
+  UserPlus,
+} from "lucide-react";
+import {
+  bookingContextAction,
+  quickSearchGuestsAction,
+} from "@/app/actions/guest-crm";
 import type { QuickSearchResult } from "@/domain/crm/crm-service";
-import { NewReservationDialog, type ReservationPrefill } from "./new-reservation-dialog";
+import {
+  NewReservationDialog,
+  type ReservationPrefill,
+} from "./new-reservation-dialog";
 import { GuestAvatar } from "./guest-avatar";
 import { cn } from "@/lib/utils";
 import { prefillFromQuery } from "@/domain/crm/quick-search";
@@ -42,7 +56,9 @@ export function GuestQuickSearch() {
   useEffect(() => {
     if (open) {
       setTimeout(() => inputRef.current?.focus(), 0);
-      void bookingContextAction().then((r) => r.ok && r.data && setTimezone(r.data.timezone));
+      void bookingContextAction().then(
+        (r) => r.ok && r.data && setTimezone(r.data.timezone),
+      );
     }
   }, [open]);
 
@@ -87,7 +103,9 @@ export function GuestQuickSearch() {
 
   function book(row: Row) {
     const prefill: ReservationPrefill =
-      row.type === "guest" ? { guestId: row.guest.id, guestName: row.guest.name } : prefillFromQuery(q);
+      row.type === "guest"
+        ? { guestId: row.guest.id, guestName: row.guest.name }
+        : prefillFromQuery(q);
     close();
     setBooking(prefill);
   }
@@ -127,114 +145,157 @@ export function GuestQuickSearch() {
         </kbd>
       </button>
 
-      {open && (
-        <div
-          className="fixed inset-0 z-50 flex items-start justify-center bg-black/40 p-4 pt-[10vh]"
-          onMouseDown={(e) => e.target === e.currentTarget && close()}
-        >
+      {open &&
+        createPortal(
           <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Buscar cliente"
-            className="w-full max-w-xl overflow-hidden rounded-2xl bg-[var(--surface)] shadow-xl"
+            className="fixed inset-0 z-50 flex items-start justify-center bg-black/40 p-4 pt-[10vh]"
+            onMouseDown={(e) => e.target === e.currentTarget && close()}
           >
-            <div className="flex items-center gap-3 border-b border-[var(--line)] px-4">
-              <Search className="h-5 w-5 shrink-0 text-[var(--muted-2)]" aria-hidden />
-              <input
-                ref={inputRef}
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-                onKeyDown={onKeyDown}
-                placeholder="Nombre, teléfono o email…"
-                className="h-14 w-full bg-transparent text-base outline-none placeholder:text-[var(--muted-2)]"
-                role="combobox"
-                aria-expanded={rows.length > 0}
-                aria-controls="guest-search-results"
-                aria-activedescendant={rows.length ? `gqs-${active}` : undefined}
-                aria-autocomplete="list"
-              />
-              {loading && <Loader2 className="h-4 w-4 shrink-0 animate-spin text-[var(--muted-2)]" aria-hidden />}
-            </div>
-            <ul id="guest-search-results" role="listbox" className="max-h-[60vh] overflow-y-auto p-2">
-              {q.trim().length < 2 && (
-                <li className="px-3 py-6 text-center text-sm text-[var(--muted)]">
-                  Escribe al menos 2 letras o cifras. <span className="hidden sm:inline">↑↓ para moverte, Enter abre la ficha, Mayús+Enter reserva.</span>
-                </li>
-              )}
-              {q.trim().length >= 2 && !loading && results.length === 0 && (
-                <li className="px-3 pb-1 pt-3 text-sm text-[var(--muted)]">Ningún cliente coincide.</li>
-              )}
-              {rows.map((row, i) =>
-                row.type === "guest" ? (
-                  <li
-                    key={row.guest.id}
-                    id={`gqs-${i}`}
-                    role="option"
-                    aria-selected={i === active}
-                    onMouseEnter={() => setActive(i)}
-                    className={cn(
-                      "flex cursor-pointer items-center gap-3 rounded-xl px-3 py-2",
-                      i === active && "bg-[var(--bg-2)]",
-                    )}
-                    onClick={() => openGuest(row.guest.id)}
-                  >
-                    <GuestAvatar id={row.guest.id} firstName={row.guest.name} size="sm" vip={row.guest.isVip} />
-                    <div className="min-w-0 flex-1">
-                      <p className="flex items-center gap-1.5 truncate text-sm font-medium text-[var(--ink)]">
-                        {row.guest.name}
-                        {row.guest.isVip && <Crown className="h-3.5 w-3.5 text-violet-600" aria-label="VIP" />}
-                        {row.guest.hasAllergies && (
-                          <ShieldAlert className="h-3.5 w-3.5 text-red-600" aria-label="Tiene alergias" />
-                        )}
-                      </p>
-                      <p className="truncate text-xs text-[var(--muted)]">
-                        {[row.guest.phone, row.guest.email?.endsWith(".local") ? null : row.guest.email]
-                          .filter(Boolean)
-                          .join(" · ") || "Sin contacto"}
-                        {" · "}
-                        {row.guest.visits} {row.guest.visits === 1 ? "visita" : "visitas"}
-                        {row.guest.lastVisitAt
-                          ? ` · última ${dateFmt.format(new Date(row.guest.lastVisitAt))}`
-                          : ""}
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        book(row);
-                      }}
-                      className="rounded-lg p-2 text-[var(--muted)] hover:bg-[var(--surface)] hover:text-[var(--teal-deep)]"
-                      aria-label={`Nueva reserva para ${row.guest.name}`}
-                      title="Nueva reserva"
-                    >
-                      <CalendarPlus className="h-4 w-4" />
-                    </button>
-                  </li>
-                ) : (
-                  <li
-                    key="create"
-                    id={`gqs-${i}`}
-                    role="option"
-                    aria-selected={i === active}
-                    onMouseEnter={() => setActive(i)}
-                    onClick={() => book(row)}
-                    className={cn(
-                      "mt-1 flex cursor-pointer items-center gap-3 rounded-xl border-t border-[var(--line)] px-3 py-2.5 text-sm",
-                      i === active && "bg-[var(--bg-2)]",
-                    )}
-                  >
-                    <UserPlus className="h-4 w-4 text-[var(--teal-deep)]" aria-hidden />
-                    <span>
-                      Crear reserva para <strong>«{q.trim()}»</strong>
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label="Buscar cliente"
+              className="w-full max-w-xl overflow-hidden rounded-2xl bg-[var(--surface)] shadow-xl"
+            >
+              <div className="flex items-center gap-3 border-b border-[var(--line)] px-4">
+                <Search
+                  className="h-5 w-5 shrink-0 text-[var(--muted-2)]"
+                  aria-hidden
+                />
+                <input
+                  ref={inputRef}
+                  value={q}
+                  onChange={(e) => setQ(e.target.value)}
+                  onKeyDown={onKeyDown}
+                  placeholder="Nombre, teléfono o email…"
+                  className="h-14 w-full bg-transparent text-base outline-none placeholder:text-[var(--muted-2)]"
+                  role="combobox"
+                  aria-expanded={rows.length > 0}
+                  aria-controls="guest-search-results"
+                  aria-activedescendant={
+                    rows.length ? `gqs-${active}` : undefined
+                  }
+                  aria-autocomplete="list"
+                />
+                {loading && (
+                  <Loader2
+                    className="h-4 w-4 shrink-0 animate-spin text-[var(--muted-2)]"
+                    aria-hidden
+                  />
+                )}
+              </div>
+              <ul
+                id="guest-search-results"
+                role="listbox"
+                className="max-h-[60vh] overflow-y-auto p-2"
+              >
+                {q.trim().length < 2 && (
+                  <li className="px-3 py-6 text-center text-sm text-[var(--muted)]">
+                    Escribe al menos 2 letras o cifras.{" "}
+                    <span className="hidden sm:inline">
+                      ↑↓ para moverte, Enter abre la ficha, Mayús+Enter reserva.
                     </span>
                   </li>
-                ),
-              )}
-            </ul>
-          </div>
-        </div>
-      )}
+                )}
+                {q.trim().length >= 2 && !loading && results.length === 0 && (
+                  <li className="px-3 pb-1 pt-3 text-sm text-[var(--muted)]">
+                    Ningún cliente coincide.
+                  </li>
+                )}
+                {rows.map((row, i) =>
+                  row.type === "guest" ? (
+                    <li
+                      key={row.guest.id}
+                      id={`gqs-${i}`}
+                      role="option"
+                      aria-selected={i === active}
+                      onMouseEnter={() => setActive(i)}
+                      className={cn(
+                        "flex cursor-pointer items-center gap-3 rounded-xl px-3 py-2",
+                        i === active && "bg-[var(--bg-2)]",
+                      )}
+                      onClick={() => openGuest(row.guest.id)}
+                    >
+                      <GuestAvatar
+                        id={row.guest.id}
+                        firstName={row.guest.name}
+                        size="sm"
+                        vip={row.guest.isVip}
+                      />
+                      <div className="min-w-0 flex-1">
+                        <p className="flex items-center gap-1.5 truncate text-sm font-medium text-[var(--ink)]">
+                          {row.guest.name}
+                          {row.guest.isVip && (
+                            <Crown
+                              className="h-3.5 w-3.5 text-violet-600"
+                              aria-label="VIP"
+                            />
+                          )}
+                          {row.guest.hasAllergies && (
+                            <ShieldAlert
+                              className="h-3.5 w-3.5 text-red-600"
+                              aria-label="Tiene alergias"
+                            />
+                          )}
+                        </p>
+                        <p className="truncate text-xs text-[var(--muted)]">
+                          {[
+                            row.guest.phone,
+                            row.guest.email?.endsWith(".local")
+                              ? null
+                              : row.guest.email,
+                          ]
+                            .filter(Boolean)
+                            .join(" · ") || "Sin contacto"}
+                          {" · "}
+                          {row.guest.visits}{" "}
+                          {row.guest.visits === 1 ? "visita" : "visitas"}
+                          {row.guest.lastVisitAt
+                            ? ` · última ${dateFmt.format(new Date(row.guest.lastVisitAt))}`
+                            : ""}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          book(row);
+                        }}
+                        className="rounded-lg p-2 text-[var(--muted)] hover:bg-[var(--surface)] hover:text-[var(--teal-deep)]"
+                        aria-label={`Nueva reserva para ${row.guest.name}`}
+                        title="Nueva reserva"
+                      >
+                        <CalendarPlus className="h-4 w-4" />
+                      </button>
+                    </li>
+                  ) : (
+                    <li
+                      key="create"
+                      id={`gqs-${i}`}
+                      role="option"
+                      aria-selected={i === active}
+                      onMouseEnter={() => setActive(i)}
+                      onClick={() => book(row)}
+                      className={cn(
+                        "mt-1 flex cursor-pointer items-center gap-3 rounded-xl border-t border-[var(--line)] px-3 py-2.5 text-sm",
+                        i === active && "bg-[var(--bg-2)]",
+                      )}
+                    >
+                      <UserPlus
+                        className="h-4 w-4 text-[var(--teal-deep)]"
+                        aria-hidden
+                      />
+                      <span>
+                        Crear reserva para <strong>«{q.trim()}»</strong>
+                      </span>
+                    </li>
+                  ),
+                )}
+              </ul>
+            </div>
+          </div>,
+          document.body,
+        )}
 
       <NewReservationDialog
         open={booking !== null}

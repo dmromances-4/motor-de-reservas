@@ -276,8 +276,12 @@ export function GuestTable({
           startTransition(async () => {
             const res = await bulkTagAction(selection, tagId, add);
             if (!res.ok) return setMessage({ ok: false, text: res.error });
-            const n = res.data ?? 0;
-            done(add ? `Etiqueta añadida a ${n} ${n === 1 ? "cliente" : "clientes"}` : `Etiqueta quitada a ${n} ${n === 1 ? "cliente" : "clientes"}`);
+            const { selected = 0, changed = 0 } = res.data ?? {};
+            const rest = selected - changed;
+            done(
+              (add ? `Etiqueta añadida a ${changed} de ${selected}` : `Etiqueta quitada a ${changed} de ${selected}`) +
+                (rest > 0 ? (add ? ` (${rest} ya la tenían)` : ` (${rest} no la tenían)`) : ""),
+            );
           })
         }
       />

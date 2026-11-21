@@ -26,7 +26,7 @@ export default async function DashboardLayout({
   return (
     <div className="flex min-h-screen" style={{ backgroundColor: "var(--bg)" }}>
       <DashboardSidebar />
-      <div className="flex flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col">
         <header
           className="sticky top-0 z-10 flex items-center justify-between px-8 py-4"
           style={{

@@ -186,7 +186,12 @@ export async function staffSlotsAction(date: string, partySize: number) {
             : [];
         }),
       );
-      return perService.flat().sort((a, b) => a.dateTime.localeCompare(b.dateTime));
+      // Hoy no se ofrecen horas ya pasadas (margen de 15 min para el walk-in).
+      const minTime = Date.now() - 15 * 60_000;
+      return perService
+        .flat()
+        .filter((s) => new Date(s.dateTime).getTime() >= minTime)
+        .sort((a, b) => a.dateTime.localeCompare(b.dateTime));
     },
     { revalidate: [] },
   );

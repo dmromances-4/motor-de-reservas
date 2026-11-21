@@ -149,18 +149,18 @@ async function manualTagOfVenue(venueId: string, tagId: string) {
 export async function bulkTag(venueId: string, sel: BulkSelection, tagId: string, add: boolean) {
   await manualTagOfVenue(venueId, tagId);
   const ids = await resolveSelection(venueId, sel);
-  if (!ids.length) return 0;
+  if (!ids.length) return { selected: 0, changed: 0 };
   if (add) {
     const res = await prisma.guestTagAssignment.createMany({
       data: ids.map((guestId) => ({ guestId, tagId, source: "MANUAL" })),
       skipDuplicates: true,
     });
-    return res.count;
+    return { selected: ids.length, changed: res.count };
   }
   const res = await prisma.guestTagAssignment.deleteMany({
     where: { tagId, guestId: { in: ids }, source: "MANUAL" },
   });
-  return res.count;
+  return { selected: ids.length, changed: res.count };
 }
 
 /**

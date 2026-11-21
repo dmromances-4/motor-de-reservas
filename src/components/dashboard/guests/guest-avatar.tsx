@@ -10,13 +10,12 @@ const PALETTE = [
 ] as const;
 
 export function initialsOf(firstName: string, lastName?: string | null): string {
-  const parts = [firstName, lastName ?? ""]
-    .join(" ")
-    .split(/\s+/)
-    .filter((p) => /\p{L}/u.test(p));
-  const first = parts[0]?.[0] ?? "?";
-  const last = parts.length > 1 ? parts[parts.length - 1][0] : "";
-  return (first + last).toUpperCase();
+  const letter = (s: string | null | undefined) =>
+    (s ?? "").split(/\s+/).find((w) => /\p{L}/u.test(w))?.match(/\p{L}/u)?.[0] ?? "";
+  const first = letter(firstName);
+  // Sin apellido: segunda palabra del nombre (p. ej. en la búsqueda rápida).
+  const second = letter(lastName) || letter(firstName.split(/\s+/).slice(1).join(" "));
+  return ((first || "?") + second).toUpperCase();
 }
 
 function hash(s: string): number {

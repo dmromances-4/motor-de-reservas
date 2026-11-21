@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { createGuestAction, updateGuestAction } from "@/app/actions/guests";
 import { Modal, TagChip, type TagOption } from "./modal";
+import { LANGUAGE_LABELS, type GuestLanguage } from "@/domain/crm/languages";
 
 export type EditableGuest = {
   id: string;
@@ -29,15 +30,6 @@ export type EditableGuest = {
   isVip?: boolean;
 };
 
-export const LANGUAGE_LABELS: Record<string, string> = {
-  es: "Español",
-  ca: "Català",
-  en: "English",
-  fr: "Français",
-  de: "Deutsch",
-  it: "Italiano",
-  pt: "Português",
-};
 
 export function GuestFormDialog({
   guest,
@@ -80,8 +72,7 @@ export function GuestFormDialog({
       company: str("company"),
       notes: str("notes"),
       allergies: str("allergies"),
-      preferredLanguage: (str("preferredLanguage") || null) as
-        | "es" | "ca" | "en" | "fr" | "de" | "it" | "pt" | null,
+      preferredLanguage: (str("preferredLanguage") || null) as GuestLanguage | null,
       birthday: str("birthday") || null,
       anniversary: str("anniversary") || null,
       isVip: form.get("isVip") === "on",
