@@ -32,6 +32,18 @@ Hecho (2026-11-20): estados de sala + "Atendido por" + ocupación por turno, 9 c
   2. Exponerlo sobre nuestra API pública `/api/v1` + API keys + webhooks firmados (rama `feat/v2-api`), respetando el motor de disponibilidad (`availability/engine.ts`) y marcando las reservas con su canal de origen (voz / WhatsApp).
   3. Opcional: importar desde su API (`GET /v1/bookings`, `/v1/contacts`) para unificar el CRM y medir reservas por canal en analítica.
 
+### 5. Reservas desde Google (Google Business Profile + Reserve with Google)
+- Objetivo: que cada restaurante conecte su ficha de Google Business Profile y que **sus horas disponibles aparezcan en su perfil de Google (Búsqueda y Maps)** con el botón "Reservar mesa", reservando directamente en nuestro motor. Es lo que ya ofrecen CoverManager, TheFork o Restoo.
+- Dos niveles:
+  1. **Enlace de reserva** (rápido): con la API de Google Business Profile, tras OAuth del restaurante con su cuenta de Google, poner en su ficha el enlace "Reservar" apuntando a nuestro widget (`/book/<slug>`). Sirve también para sincronizar horarios y cierres (enlaza con el punto 3).
+  2. **Reserve with Google / Actions Center, integración completa** (horas dentro de Google): hay que darse de alta como **partner de reservas de Google** (proceso de solicitud y aprobación de Google). Implica:
+     - Feeds diarios a Google: locales (merchants), servicios y disponibilidad por franja.
+     - Un **booking server** propio que implemente la API de Google: health check, consulta de disponibilidad en tiempo real (BatchAvailabilityLookup), crear, modificar y cancelar reserva; y notificaciones en tiempo real a Google cuando cambia la disponibilidad o una reserva.
+     - Todo sobre el motor de disponibilidad (`availability/engine.ts`) y `reservations/service.ts`, con canal de origen `GOOGLE` para medirlo.
+     - Pruebas en el entorno sandbox de Google y certificación antes de salir.
+- Dependencias: proyecto de Google Cloud `motor-de-reservas-515415` (ya creado, con OAuth), API pública/webhooks de la rama `feat/v2-api`, y requisitos de calidad de Google (disponibilidad fiable, políticas de cancelación claras).
+- Primer paso: solicitar el alta como partner de Reserve with Google / Actions Center y, mientras, implementar el nivel 1.
+
 ## Pendiente técnico
 - Traducción al inglés (i18n) de toda la UI.
 - Pantalla de ajustes para `Venue.groupRequestMinPartySize` (hoy manda el umbral de Comunicaciones; la columna de Venue es solo respaldo) — o eliminar la columna.
