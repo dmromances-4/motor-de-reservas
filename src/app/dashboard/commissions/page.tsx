@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getActiveVenueId } from "@/lib/venue-context";
+import { requireDashboardSection } from "@/lib/dashboard-access";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatDate, formatTime } from "@/lib/utils";
 import { NoVenue } from "@/components/dashboard/no-venue";
@@ -11,6 +12,7 @@ export default async function CommissionsPage() {
   if (!session?.user) redirect("/login");
 
   const venueId = await getActiveVenueId();
+  await requireDashboardSection("commissions", venueId);
   if (!venueId) {
     return <NoVenue />;
   }

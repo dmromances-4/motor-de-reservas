@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getActiveVenueId } from "@/lib/venue-context";
+import { requireDashboardSection } from "@/lib/dashboard-access";
 import { countSegmentGuests, describeSegment, type SegmentFilters } from "@/domain/crm/segment-service";
 import { SegmentForm } from "@/components/dashboard/segment-form";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -12,6 +13,7 @@ export default async function SegmentsPage() {
   if (!session?.user) redirect("/login");
 
   const venueId = await getActiveVenueId();
+  await requireDashboardSection("segments", venueId);
   if (!venueId) return <NoVenue />;
 
   const segments = await prisma.guestSegment.findMany({
