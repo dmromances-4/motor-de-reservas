@@ -466,7 +466,7 @@ export async function getGettingStarted(venueId: string, now = new Date()) {
       city: true,
       averageTicketRange: true,
       onboarding: true,
-      communicationSettings: { select: { id: true } },
+      communicationSettings: { select: { reconfirmationEnabled: true } },
       _count: { select: { memberships: true, invitations: { where: { acceptedAt: null, revokedAt: null } }, emailTemplates: true } },
     },
   });
@@ -486,7 +486,10 @@ export async function getGettingStarted(venueId: string, now = new Date()) {
       teamMembers: venue._count.memberships,
       pendingInvitations: venue._count.invitations,
       realReservations,
-      communicationsConfigured: Boolean(venue.communicationSettings) || venue._count.emailTemplates > 0,
+      // Ajustes de comunicación "de verdad": plantillas propias o reconfirmación activada
+      // (el asistente crea la fila de ajustes solo para la validación manual).
+      communicationsConfigured:
+        Boolean(venue.communicationSettings?.reconfirmationEnabled) || venue._count.emailTemplates > 0,
       manualDone: venue.onboarding?.checklistDone ?? [],
     },
     venue.slug,
@@ -528,6 +531,12 @@ export async function setChecklistDismissed(venueId: string, dismissed: boolean)
     where: { venueId },
     data: { checklistDismissedAt: dismissed ? new Date() : null },
   });
+}
+
+/** ¿Ocultó el local la checklist "Primeros pasos"? (para ofrecer volver a mostrarla). */
+export async function isChecklistDismissed(venueId: string): Promise<boolean> {
+  const row = await prisma.venueOnboarding.findUnique({ where: { venueId }, select: { checklistDismissedAt: true } });
+  return Boolean(row?.checklistDismissedAt);
 }
 
 // ---------------------------------------------------------------------------

@@ -37,8 +37,10 @@ describe("checklist Primeros pasos", () => {
     expect(checklistProgress(items).percent).toBe(100);
   });
 
-  it("solo 'web' se marca a mano", () => {
-    expect(buildChecklist(facts(), "x").filter((i) => i.manual).map((i) => i.id)).toEqual(["web"]);
+  it("'web' y 'comunicaciones' se pueden marcar a mano", () => {
+    expect(buildChecklist(facts(), "x").filter((i) => i.manual).map((i) => i.id)).toEqual(["web", "communications"]);
+    const items = buildChecklist(facts({ manualDone: ["communications"] }), "x");
+    expect(items.find((i) => i.id === "communications")?.done).toBe(true);
   });
 
   it("se muestra a locales nuevos hasta ocultarlo o completarlo", () => {

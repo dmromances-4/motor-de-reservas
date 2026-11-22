@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { Fragment, useMemo, useState, useTransition } from "react";
 import { AlertTriangle, LayoutGrid, Plus, Trash2, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -132,21 +132,26 @@ export function StepFloor({ data, onSaved, onBack }: StepProps) {
               </div>
             </Card>
             <Card title="Tus mesas" description="Por ejemplo: 6 mesas de 2, 8 de 4 y 2 de 6.">
-              <ul className="space-y-3">
+              <div className="grid grid-cols-[auto_auto_auto_1fr] items-center gap-x-1.5 gap-y-3 text-sm text-[var(--text)] sm:gap-x-2">
+                <span className="text-xs font-medium text-[var(--muted)]">Mesas</span>
+                <span aria-hidden />
+                <span className="text-xs font-medium text-[var(--muted)]">Plazas por mesa</span>
+                <span aria-hidden />
                 {groups.map((g, i) => (
-                  <li key={i} className="flex flex-wrap items-center gap-2 text-sm text-[var(--text)]">
-                    <Stepper label={`Número de mesas del grupo ${i + 1}`} value={g.count} min={0} max={MAX_QUICK_TABLES} onChange={(count) => setGroup(i, { count })} />
-                    <span>mesas de</span>
-                    <Stepper label={`Plazas por mesa del grupo ${i + 1}`} value={g.seats} min={1} max={MAX_TABLE_SEATS} onChange={(seats) => setGroup(i, { seats })} />
-                    <span>plazas</span>
-                    {groups.length > 1 && (
-                      <Button type="button" size="sm" variant="ghost" aria-label={`Quitar grupo ${i + 1}`} onClick={() => setGroups((l) => l.filter((_, j) => j !== i))}>
-                        <Trash2 className="h-4 w-4" aria-hidden />
-                      </Button>
-                    )}
-                  </li>
+                  <Fragment key={i}>
+                    <Stepper compact label={`Número de mesas del grupo ${i + 1}`} value={g.count} min={0} max={MAX_QUICK_TABLES} onChange={(count) => setGroup(i, { count })} />
+                    <span aria-hidden className="text-[var(--muted)]">×</span>
+                    <Stepper compact label={`Plazas por mesa del grupo ${i + 1}`} value={g.seats} min={1} max={MAX_TABLE_SEATS} onChange={(seats) => setGroup(i, { seats })} />
+                    <span className="flex justify-end">
+                      {groups.length > 1 && (
+                        <Button type="button" size="sm" variant="ghost" className="px-2" aria-label={`Quitar grupo ${i + 1}`} onClick={() => setGroups((l) => l.filter((_, j) => j !== i))}>
+                          <Trash2 className="h-4 w-4" aria-hidden />
+                        </Button>
+                      )}
+                    </span>
+                  </Fragment>
                 ))}
-              </ul>
+              </div>
               {groups.length < 10 && (
                 <Button type="button" size="sm" variant="outline" className="mt-4" onClick={() => setGroups((l) => [...l, { count: 2, seats: 8 }])}>
                   <Plus className="h-3.5 w-3.5" aria-hidden />

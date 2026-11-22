@@ -182,13 +182,20 @@ export function Stepper({
   min = 0,
   max = 999,
   label,
+  compact = false,
 }: {
   value: number;
   onChange: (value: number) => void;
   min?: number;
   max?: number;
   label: string;
+  /** Versión estrecha (filas de la sala rápida en móvil). */
+  compact?: boolean;
 }) {
+  const btn = cn(
+    "h-10 rounded-full text-lg font-semibold text-[var(--ink)] hover:bg-[var(--bg-2)] disabled:opacity-40",
+    compact ? "w-9" : "w-10",
+  );
   const clamp = (v: number) => Math.max(min, Math.min(max, Number.isFinite(v) ? Math.round(v) : min));
   return (
     <div className="inline-flex items-center rounded-full border border-[var(--line-strong)] bg-[var(--surface)]">
@@ -197,7 +204,7 @@ export function Stepper({
         aria-label={`Quitar uno: ${label}`}
         onClick={() => onChange(clamp(value - 1))}
         disabled={value <= min}
-        className="h-10 w-10 rounded-full text-lg font-semibold text-[var(--ink)] hover:bg-[var(--bg-2)] disabled:opacity-40"
+        className={btn}
       >
         −
       </button>
@@ -209,14 +216,18 @@ export function Stepper({
         min={min}
         max={max}
         onChange={(e) => onChange(clamp(Number(e.target.value)))}
-        className="h-10 w-12 bg-transparent text-center text-sm font-semibold text-[var(--ink)] [appearance:textfield] focus:outline-none [&::-webkit-inner-spin-button]:appearance-none"
+        className={cn(
+          "h-10 bg-transparent text-center",
+          compact ? "w-10" : "w-12",
+          " text-sm font-semibold text-[var(--ink)] [appearance:textfield] focus:outline-none [&::-webkit-inner-spin-button]:appearance-none",
+        )}
       />
       <button
         type="button"
         aria-label={`Añadir uno: ${label}`}
         onClick={() => onChange(clamp(value + 1))}
         disabled={value >= max}
-        className="h-10 w-10 rounded-full text-lg font-semibold text-[var(--ink)] hover:bg-[var(--bg-2)] disabled:opacity-40"
+        className={btn}
       >
         +
       </button>

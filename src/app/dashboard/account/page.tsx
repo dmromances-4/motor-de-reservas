@@ -3,6 +3,10 @@ import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { AccountSecurity } from "@/components/auth/account-security";
 import { ROLE_LABELS, type VenueRole } from "@/domain/venue/permissions";
+import { getActiveVenueId } from "@/lib/venue-context";
+import { getSettingsAccess } from "@/lib/settings-access";
+import { isChecklistDismissed } from "@/domain/onboarding/onboarding-service";
+import { RestoreChecklistButton } from "@/components/onboarding/restore-checklist-button";
 
 export const metadata = { title: "Mi cuenta" };
 
@@ -13,6 +17,10 @@ export default async function StaffAccountPage({ searchParams }: { searchParams:
   const session = await auth();
   if (!session?.user) redirect("/login?callbackUrl=/dashboard/account");
   const google = (await searchParams).google;
+  // "Primeros pasos" oculto en el local activo: se puede volver a mostrar desde aquí.
+  const venueId = await getActiveVenueId();
+  const canRestoreChecklist =
+    venueId !== null && (await getSettingsAccess(venueId)).canEdit && (await isChecklistDismissed(venueId));
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
@@ -64,6 +72,12 @@ export default async function StaffAccountPage({ searchParams }: { searchParams:
             </ul>
           )}
         </div>
+        {canRestoreChecklist && venueId && (
+          <div className="mt-5 flex flex-col gap-2 rounded-xl bg-[var(--bg-2)] px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-[var(--text)]">Ocultaste la guía «Primeros pasos» del panel.</p>
+            <RestoreChecklistButton venueId={venueId} />
+          </div>
+        )}
       </section>
 
       <AccountSecurity

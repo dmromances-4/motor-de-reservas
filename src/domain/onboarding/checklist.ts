@@ -7,7 +7,7 @@ export const CHECKLIST_ITEMS = ["profile", "floor", "team", "test", "web", "comm
 export type ChecklistItemId = (typeof CHECKLIST_ITEMS)[number];
 
 /** Elementos que se marcan a mano (no se pueden detectar desde la base). */
-export const MANUAL_CHECKLIST_ITEMS: readonly ChecklistItemId[] = ["web"];
+export const MANUAL_CHECKLIST_ITEMS: readonly ChecklistItemId[] = ["web", "communications"];
 
 export type ChecklistFacts = {
   profileGaps: string[];
@@ -95,13 +95,14 @@ export function buildChecklist(f: ChecklistFacts, slug: string): ChecklistItem[]
     {
       id: "communications",
       title: "Activa las comunicaciones",
-      description: f.communicationsConfigured
-        ? "Confirmaciones y recordatorios configurados."
-        : "Revisa los emails de confirmación, recordatorio y reconfirmación.",
+      description:
+        f.communicationsConfigured || f.manualDone.includes("communications")
+          ? "Confirmaciones y recordatorios revisados."
+          : "Revisa los emails de confirmación, recordatorio y reconfirmación con tu logo y tu tono.",
       href: "/dashboard/settings/communications",
       cta: "Revisar emails",
-      done: f.communicationsConfigured,
-      manual: false,
+      done: f.communicationsConfigured || f.manualDone.includes("communications"),
+      manual: !f.communicationsConfigured,
     },
   ];
 }

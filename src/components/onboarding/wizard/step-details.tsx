@@ -343,7 +343,7 @@ function ServiceCard({
           </Button>
         )}
       </div>
-      <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label={`Días de ${service.name}`}>
+      <div className="mt-3 grid grid-cols-7 gap-1" role="group" aria-label={`Días de ${service.name}`}>
         {WEEK_ORDER.map((d) => (
           <button
             key={d}
@@ -352,7 +352,7 @@ function ServiceCard({
             aria-label={DAY_LABELS[d]}
             onClick={() => toggleDay(d)}
             className={cn(
-              "h-9 w-11 rounded-lg border text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--teal)]",
+              "h-9 min-w-0 rounded-lg border text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--teal)]",
               byDay.has(d)
                 ? "border-[var(--teal-deep)] bg-[var(--teal-deep)] text-white"
                 : "border-[var(--line-strong)] text-[var(--muted)] hover:border-[var(--teal)]",
