@@ -9,6 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatDate, formatTime } from "@/lib/utils";
 import { STATUS_LABELS, statusBadgeVariant } from "@/lib/venue-context";
 import { NoVenue } from "@/components/dashboard/no-venue";
+import { reservationsDayRange } from "@/domain/reservations/day-range";
 
 type Props = { searchParams: Promise<{ date?: string; view?: string }> };
 
@@ -33,22 +34,20 @@ export default async function ReservationsPage({ searchParams }: Props) {
 
   const { date, view } = await searchParams;
   const upcoming = view === "upcoming";
-  const selectedDate =
-    date ?? new Date().toISOString().slice(0, 10);
-
-  const start = new Date(`${selectedDate}T00:00:00`);
-  const end = new Date(`${selectedDate}T23:59:59`);
 
   const venue = await prisma.venue.findUnique({
     where: { id: venueId },
   });
+  const tz = venue?.timezone ?? "Europe/Madrid";
 
   const now = new Date();
+  // "Hoy" y el rango del día en la zona del local, no en la del servidor.
+  const { selectedDate, isToday, start, end } = reservationsDayRange({ date, now, timezone: tz });
   const [reservations, recent] = await Promise.all([
     prisma.reservation.findMany({
       where: {
         venueId,
-        dateTime: upcoming ? { gte: now } : { gte: start, lte: end },
+        dateTime: upcoming ? { gte: now } : { gte: start, lt: end },
       },
       include: { guest: true, service: true },
       orderBy: { dateTime: "asc" },
@@ -61,7 +60,6 @@ export default async function ReservationsPage({ searchParams }: Props) {
       take: 8,
     }),
   ]);
-  const tz = venue?.timezone ?? "Europe/Madrid";
   const dayKey = (d: Date) => d.toLocaleDateString("sv-SE", { timeZone: tz });
   const byDay = new Map<string, typeof reservations>();
   for (const r of reservations) {
@@ -79,11 +77,11 @@ export default async function ReservationsPage({ searchParams }: Props) {
         <div>
           <h2 className="text-2xl font-bold">Reservas</h2>
           <p className="text-zinc-500">
-            {upcoming ? "Todas las próximas reservas" : formatDate(start, venue?.timezone ?? "Europe/Madrid")}
+            {upcoming ? "Todas las próximas reservas" : formatDate(start, tz)}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Link href="/dashboard/reservations" className={tabCls(!upcoming && !date)}>
+          <Link href="/dashboard/reservations" className={tabCls(!upcoming && isToday)}>
             Hoy
           </Link>
           <Link href="/dashboard/reservations?view=upcoming" className={tabCls(upcoming)}>
@@ -179,7 +177,7 @@ export default async function ReservationsPage({ searchParams }: Props) {
                       {r.guest.firstName} {r.guest.lastName ?? ""}
                     </p>
                     <p className="text-sm text-zinc-500">
-                      {formatTime(r.dateTime, venue?.timezone)} ·{" "}
+                      {formatTime(r.dateTime, tz)} ·{" "}
                       {r.partySize} pax · {r.service.name}
                     </p>
                   </div>
@@ -187,7 +185,7 @@ export default async function ReservationsPage({ searchParams }: Props) {
                     {r.reconfirmedAt && (
                       <span
                         className="inline-flex items-center gap-1 text-xs text-emerald-700"
-                        title={`Reconfirmada por el cliente el ${r.reconfirmedAt.toLocaleString("es-ES", { timeZone: venue?.timezone })}`}
+                        title={`Reconfirmada por el cliente el ${r.reconfirmedAt.toLocaleString("es-ES", { timeZone: tz })}`}
                       >
                         <CheckCheck className="h-4 w-4" aria-hidden />
                         Reconfirmada
