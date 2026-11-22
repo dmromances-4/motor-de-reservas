@@ -686,6 +686,7 @@ model Reservation {
   @@index([source])
   @@index([servedById])
   @@index([guestId, status])
+  @@index([venueId, createdAt])
 }
 
 model ReservationTable {

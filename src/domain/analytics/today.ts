@@ -6,6 +6,7 @@ import {
   effectiveStatus,
 } from "@/domain/reservations/status";
 import { computeServiceOccupancy, type ServiceOccupancy } from "@/domain/reservations/occupancy";
+import type { GuestAlert } from "@/domain/crm/preferences";
 
 /**
  * "Resumen de hoy" del panel: qué turno está en curso, quién llega, quién está
@@ -36,6 +37,8 @@ export type TodayReservation = {
   tableIds: string[];
   tableNames: string[];
   reconfirmedAt: Date | null;
+  /** Avisos del CRM (`loadGuestAlerts`): alergias, intolerancias, VIP… */
+  guestAlerts?: readonly GuestAlert[];
 };
 
 export type TodayTable = { id: string; name: string; maxCapacity: number; status?: string };
@@ -146,6 +149,25 @@ export function findTableConflicts(
     }
   }
   return out;
+}
+
+/**
+ * Texto de alergias de una reserva: primero los avisos del CRM (alérgenos
+ * estructurados + texto libre del cliente, intolerancias); si la reserva trae
+ * su propio campo de alergias y no está ya incluido, se añade.
+ */
+export function allergyLabel(
+  r: Pick<TodayReservation, "allergies" | "guestAlerts">,
+): string | null {
+  const parts: string[] = [];
+  for (const a of r.guestAlerts ?? []) {
+    if (a.kind === "allergy" || a.kind === "intolerance") parts.push(a.label);
+  }
+  const own = r.allergies?.trim();
+  if (own && !parts.some((p) => p.toLowerCase().includes(own.toLowerCase()))) {
+    parts.push(parts.length ? `Reserva: ${own}` : `Alergia: ${own}`);
+  }
+  return parts.length ? parts.join(" · ") : null;
 }
 
 export function buildTodaySummary(params: {
@@ -300,21 +322,24 @@ export function buildTodaySummary(params: {
   }
 
   const comingToday = params.reservations.filter((r) => !notComing.has(r.status) && endOf(r) > nowMs);
-  const withAllergies = comingToday.filter((r) => r.allergies && r.allergies.trim().length > 0);
+  const withAllergies = comingToday
+    .map((r) => ({ r, label: allergyLabel(r) }))
+    .filter((x): x is { r: TodayReservation; label: string } => x.label !== null);
   if (withAllergies.length > 0) {
     alerts.push({
       kind: "allergy",
-      severity: "info",
-      title: `${plural(withAllergies.length, "mesa", "mesas")} con alergias`,
-      detail: withAllergies
-        .slice(0, 3)
-        .map((r) => `${r.guestName}: ${r.allergies!.trim()}`)
-        .join(" · ") + (withAllergies.length > 3 ? " …" : ""),
-      reservationIds: withAllergies.map((r) => r.id),
+      severity: "warning",
+      title: `${plural(withAllergies.length, "reserva", "reservas")} con alergias o intolerancias`,
+      detail:
+        withAllergies
+          .slice(0, 3)
+          .map((x) => `${x.r.guestName}: ${x.label}`)
+          .join(" · ") + (withAllergies.length > 3 ? " …" : ""),
+      reservationIds: withAllergies.map((x) => x.r.id),
     });
   }
 
-  const vips = comingToday.filter((r) => r.isVip);
+  const vips = comingToday.filter((r) => r.isVip || r.guestAlerts?.some((a) => a.kind === "vip"));
   if (vips.length > 0) {
     alerts.push({
       kind: "vip",

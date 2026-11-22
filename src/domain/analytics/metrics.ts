@@ -22,7 +22,7 @@ export type FactRow = {
   date: string;
   status: string;
   source: string;
-  /** Primera reserva no cancelada del cliente en el local. null si no aplica. */
+  /** Primera visita del cliente al local (sin reservas previas que no sean canceladas ni no-show). null en canceladas. */
   isNew: boolean | null;
   leadBucket: string;
   reservations: number;
@@ -257,7 +257,7 @@ export function noShowsByWeekday(rows: readonly FactRow[]): WeekdayNoShow[] {
   });
 }
 
-export type LeadTimePoint = { key: string; label: string; reservations: number; share: number };
+export type LeadTimePoint = { key: string; label: string; short: string; reservations: number; share: number };
 
 /** Distribución de antelación de las reservas (sin walk-ins). */
 export function leadTimeDistribution(rows: readonly FactRow[]): LeadTimePoint[] {
@@ -270,7 +270,7 @@ export function leadTimeDistribution(rows: readonly FactRow[]): LeadTimePoint[] 
   }
   return LEAD_TIME_BUCKETS.map((b) => {
     const n = acc.get(b.key) ?? 0;
-    return { key: b.key, label: b.label, reservations: n, share: total > 0 ? n / total : 0 };
+    return { key: b.key, label: b.label, short: b.short, reservations: n, share: total > 0 ? n / total : 0 };
   });
 }
 

@@ -28,24 +28,25 @@ export type ScheduleLike = { dayOfWeek: number; isActive: boolean };
 
 /**
  * Nº de turnos abiertos en las fechas dadas: por cada día no cerrado, los
- * servicios con horario activo ese día de la semana.
+ * servicios con horario activo ese día de la semana. `closedDates` = días con
+ * cierre total; `closedServiceDates` = claves "yyyy-MM-dd|serviceId" de
+ * cierres de un único servicio.
  */
 export function countServiceSessions(
   dates: readonly string[],
-  services: readonly { schedules: readonly ScheduleLike[] }[],
+  services: readonly { id?: string; schedules: readonly ScheduleLike[] }[],
   closedDates: ReadonlySet<string> = new Set(),
+  closedServiceDates: ReadonlySet<string> = new Set(),
 ): number {
-  const openByDow = new Map<number, number>();
-  for (let dow = 0; dow < 7; dow++) {
-    openByDow.set(
-      dow,
-      services.filter((s) => s.schedules.some((d) => d.dayOfWeek === dow && d.isActive)).length,
-    );
-  }
   let total = 0;
   for (const date of dates) {
     if (closedDates.has(date)) continue;
-    total += openByDow.get(dayOfWeekOf(date)) ?? 0;
+    const dow = dayOfWeekOf(date);
+    for (const s of services) {
+      if (!s.schedules.some((d) => d.dayOfWeek === dow && d.isActive)) continue;
+      if (s.id && closedServiceDates.has(`${date}|${s.id}`)) continue;
+      total += 1;
+    }
   }
   return total;
 }

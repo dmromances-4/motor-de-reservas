@@ -37,6 +37,8 @@ export function channelGroupOf(source: string): ChannelGroup {
 export type LeadBucket = {
   key: string;
   label: string;
+  /** Etiqueta compacta para gráficas estrechas (móvil). */
+  short: string;
   /** Límite superior exclusivo en minutos; null = sin límite. */
   maxMinutes: number | null;
 };
@@ -45,13 +47,13 @@ const HOUR = 60;
 const DAY = 24 * HOUR;
 
 export const LEAD_TIME_BUCKETS: readonly LeadBucket[] = [
-  { key: "lt2h", label: "< 2 h", maxMinutes: 2 * HOUR },
-  { key: "lt24h", label: "2–24 h", maxMinutes: DAY },
-  { key: "d1_2", label: "1–2 días", maxMinutes: 3 * DAY },
-  { key: "d3_7", label: "3–7 días", maxMinutes: 8 * DAY },
-  { key: "d8_14", label: "8–14 días", maxMinutes: 15 * DAY },
-  { key: "d15_30", label: "15–30 días", maxMinutes: 31 * DAY },
-  { key: "gt30", label: "> 30 días", maxMinutes: null },
+  { key: "lt2h", label: "< 2 h", short: "<2h", maxMinutes: 2 * HOUR },
+  { key: "lt24h", label: "2–24 h", short: "<1d", maxMinutes: DAY },
+  { key: "d1_2", label: "1–2 días", short: "1-2d", maxMinutes: 3 * DAY },
+  { key: "d3_7", label: "3–7 días", short: "3-7d", maxMinutes: 8 * DAY },
+  { key: "d8_14", label: "8–14 días", short: "1-2s", maxMinutes: 15 * DAY },
+  { key: "d15_30", label: "15–30 días", short: "2-4s", maxMinutes: 31 * DAY },
+  { key: "gt30", label: "> 30 días", short: ">1m", maxMinutes: null },
 ];
 
 export function leadBucketOf(minutes: number): string {
