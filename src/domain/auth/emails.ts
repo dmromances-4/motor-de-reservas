@@ -1,3 +1,4 @@
+import { BRAND_NAME } from "@/lib/brand";
 import { escapeHtml } from "@/domain/communications/render";
 import { ROLE_LABELS, type TeamRole } from "@/domain/venue/permissions";
 
@@ -9,7 +10,7 @@ import { ROLE_LABELS, type TeamRole } from "@/domain/venue/permissions";
 
 export type AuthEmail = { subject: string; html: string; text: string };
 
-const BRAND = "Motor de Reservas";
+const BRAND = BRAND_NAME;
 const ACCENT = "#1a1a2e";
 
 function layout(params: {

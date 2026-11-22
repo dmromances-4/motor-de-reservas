@@ -1,6 +1,7 @@
 import { Resend } from "resend";
 import { prisma } from "@/lib/prisma";
 import { appBaseUrl } from "@/lib/google";
+import { BRAND_NAME, emailFrom } from "@/lib/brand";
 import { formatDate, formatTime } from "@/lib/utils";
 import type { NotificationType } from "@/generated/prisma/client";
 import {
@@ -153,9 +154,10 @@ export async function sendReservationNotification(
   });
 
   try {
-    if (resend && process.env.EMAIL_FROM) {
+    const from = emailFrom(`${reservation.venue.name} · ${BRAND_NAME}`);
+    if (resend && from) {
       const result = await resend.emails.send({
-        from: process.env.EMAIL_FROM,
+        from,
         to: email,
         subject,
         html,
@@ -312,9 +314,10 @@ export async function sendAccountEmail(params: {
   /** Enlace de acción (se muestra en consola en desarrollo). */
   link: string;
 }): Promise<{ sent: boolean }> {
-  if (resend && process.env.EMAIL_FROM) {
+  const from = emailFrom();
+  if (resend && from) {
     const result = await resend.emails.send({
-      from: process.env.EMAIL_FROM,
+      from,
       to: params.to,
       subject: params.subject,
       html: params.html,
@@ -340,4 +343,44 @@ export async function sendAccountEmail(params: {
     );
   }
   return { sent: false };
+}
+
+/**
+ * Mensaje del formulario de contacto de la web pública → CONTACT_EMAIL.
+ * Sin CONTACT_EMAIL o sin RESEND_API_KEY/EMAIL_FROM se escribe en el log.
+ */
+export async function sendContactEmail(input: {
+  name: string;
+  venue: string;
+  email: string;
+  phone: string;
+  message: string;
+  lang: string;
+}): Promise<{ delivered: boolean }> {
+  const to = process.env.CONTACT_EMAIL?.trim();
+  const subject = `[${BRAND_NAME}] Contacto de ${input.venue} (${input.name})`;
+  const rows: Array<[string, string]> = [
+    ["Nombre", input.name],
+    ["Restaurante", input.venue],
+    ["Email", input.email],
+    ["Teléfono", input.phone || "—"],
+    ["Idioma", input.lang],
+  ];
+  const text = `${rows.map(([k, v]) => `${k}: ${v}`).join("\n")}\n\n${input.message}`;
+  const esc = (v: string) =>
+    v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  const html = `<table style="font-family:Arial,sans-serif;font-size:14px">${rows
+    .map(([k, v]) => `<tr><td style="padding:2px 12px 2px 0;color:#666">${k}</td><td>${esc(v)}</td></tr>`)
+    .join("")}</table><p style="font-family:Arial,sans-serif;font-size:14px;white-space:pre-wrap">${esc(input.message)}</p>`;
+
+  const from = emailFrom(`${BRAND_NAME} · Web`);
+  if (!to || !resend || !from) {
+    console.log(
+      `[EMAIL CONTACT] (${!to ? "sin CONTACT_EMAIL" : "sin RESEND_API_KEY/EMAIL_FROM"}, no se envía) To: ${to ?? "—"}\nSubject: ${subject}\n${text}`,
+    );
+    return { delivered: false };
+  }
+  const result = await resend.emails.send({ from, to, replyTo: input.email, subject, html, text });
+  if (result.error) throw new Error(result.error.message);
+  return { delivered: true };
 }

@@ -1,5 +1,6 @@
 import { Resend } from "resend";
 import { isPlaceholderEmail } from "@/domain/communications/rules";
+import { emailFrom } from "@/lib/brand";
 
 const resend = process.env.RESEND_API_KEY
   ? new Resend(process.env.RESEND_API_KEY)
@@ -18,7 +19,8 @@ export async function sendCampaignEmail(params: {
   if (isPlaceholderEmail(params.to)) {
     throw new Error("PLACEHOLDER_EMAIL");
   }
-  if (!resend || !process.env.EMAIL_FROM) {
+  const from = emailFrom();
+  if (!resend || !from) {
     console.log(
       `[Campaign Email] (sin RESEND_API_KEY, no se envía) To: ${params.to}\nSubject: ${params.subject}\n${Object.entries(params.headers)
         .map(([k, v]) => `${k}: ${v}`)
@@ -28,7 +30,7 @@ export async function sendCampaignEmail(params: {
   }
 
   const result = await resend.emails.send({
-    from: process.env.EMAIL_FROM,
+    from,
     to: params.to,
     subject: params.subject,
     html: params.html,
