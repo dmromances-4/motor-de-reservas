@@ -1,0 +1,41 @@
+{
+  "id": "ChIJSushiContinuo0002",
+  "displayName": { "text": "Kaito Sushi Bar", "languageCode": "es" },
+  "formattedAddress": "Carrer de Provença, 241, 08008 Barcelona, España",
+  "addressComponents": [
+    { "longText": "Barcelona", "shortText": "Barcelona", "types": ["locality", "political"] },
+    { "longText": "L'Eixample", "shortText": "L'Eixample", "types": ["neighborhood", "political"] },
+    { "longText": "08008", "shortText": "08008", "types": ["postal_code"] }
+  ],
+  "internationalPhoneNumber": "+34 934 87 12 34",
+  "location": { "latitude": 41.394, "longitude": 2.158 },
+  "rating": 4.7,
+  "userRatingCount": 512,
+  "priceLevel": "PRICE_LEVEL_EXPENSIVE",
+  "primaryType": "sushi_restaurant",
+  "types": ["sushi_restaurant", "japanese_restaurant", "restaurant", "food", "establishment"],
+  "regularOpeningHours": {
+    "periods": [
+      { "open": { "day": 1, "hour": 12, "minute": 30 }, "close": { "day": 1, "hour": 23, "minute": 0 } },
+      { "open": { "day": 2, "hour": 12, "minute": 30 }, "close": { "day": 2, "hour": 23, "minute": 0 } },
+      { "open": { "day": 3, "hour": 12, "minute": 30 }, "close": { "day": 3, "hour": 23, "minute": 0 } },
+      { "open": { "day": 4, "hour": 12, "minute": 30 }, "close": { "day": 4, "hour": 23, "minute": 0 } },
+      { "open": { "day": 5, "hour": 12, "minute": 30 }, "close": { "day": 6, "hour": 0, "minute": 0 } },
+      { "open": { "day": 6, "hour": 12, "minute": 30 }, "close": { "day": 0, "hour": 0, "minute": 0 } },
+      { "open": { "day": 0, "hour": 12, "minute": 30 }, "close": { "day": 0, "hour": 17, "minute": 30 } }
+    ],
+    "weekdayDescriptions": [
+      "lunes: 12:30–23:00",
+      "martes: 12:30–23:00",
+      "miércoles: 12:30–23:00",
+      "jueves: 12:30–23:00",
+      "viernes: 12:30–0:00",
+      "sábado: 12:30–0:00",
+      "domingo: 12:30–17:30"
+    ]
+  },
+  "photos": [
+    { "name": "places/ChIJSushiContinuo0002/photos/AelY_Sushi01", "widthPx": 1200, "heightPx": 800 }
+  ],
+  "businessStatus": "OPERATIONAL"
+}

@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { getActiveVenueId } from "@/lib/venue-context";
 import { getDashboardStats } from "@/domain/reservations/service";
-import { CreateVenueForm } from "@/components/dashboard/create-venue-form";
+import { GettingStarted } from "@/components/onboarding/getting-started";
 
 const SOURCE_LABELS: Record<string, string> = {
   WIDGET: "Widget propio",
@@ -29,9 +29,8 @@ export default async function DashboardPage() {
   if (!session?.user) redirect("/login");
 
   const venueId = await getActiveVenueId();
-  if (!venueId) {
-    return <CreateVenueForm />;
-  }
+  // Sin local (alta nueva, con Google o con contraseña): arranca el asistente.
+  if (!venueId) redirect("/onboarding");
 
   const stats = await getDashboardStats(venueId);
   const membership = session.user.memberships.find(
@@ -100,6 +99,8 @@ export default async function DashboardPage() {
           </p>
         </div>
       </header>
+
+      <GettingStarted venueId={venueId} />
 
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {heroMetrics.map((metric, i) => (

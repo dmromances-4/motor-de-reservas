@@ -1,0 +1,26 @@
+{
+  "suggestions": [
+    {
+      "placePrediction": {
+        "place": "places/ChIJTabernaTapas00001",
+        "placeId": "ChIJTabernaTapas00001",
+        "text": { "text": "Taberna El Rincón, Calle de la Cava Baja, Madrid, España", "matches": [{ "endOffset": 7 }] },
+        "structuredFormat": {
+          "mainText": { "text": "Taberna El Rincón", "matches": [{ "endOffset": 7 }] },
+          "secondaryText": { "text": "Calle de la Cava Baja, Madrid, España" }
+        },
+        "types": ["tapas_restaurant", "restaurant", "food", "establishment"]
+      }
+    },
+    {
+      "queryPrediction": { "text": { "text": "taberna cerca de mí" } }
+    },
+    {
+      "placePrediction": {
+        "placeId": "ChIJOtraTaberna0000006",
+        "text": { "text": "Taberna La Concha, Madrid" },
+        "types": ["bar"]
+      }
+    }
+  ]
+}

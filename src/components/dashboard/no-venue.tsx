@@ -5,7 +5,7 @@ export function NoVenue() {
     <p className="text-zinc-600">
       Sin local asignado.{" "}
       <Link
-        href="/dashboard"
+        href="/onboarding"
         className="font-semibold"
         style={{ color: "var(--teal-deep)" }}
       >

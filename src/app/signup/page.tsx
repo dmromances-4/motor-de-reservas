@@ -46,7 +46,8 @@ export default function SignupPage() {
       redirect: false,
     });
 
-    router.push("/dashboard");
+    // Cuenta y local creados: el asistente de alta guía el resto (Google, turnos, sala…).
+    router.push("/onboarding");
     router.refresh();
   }
 
@@ -72,14 +73,14 @@ export default function SignupPage() {
             Crear cuenta
           </h1>
           <p className="mt-1 text-sm" style={{ color: "var(--muted)" }}>
-            Empieza a recibir reservas directas hoy.
+            Tu widget de reservas funcionando en 5 minutos, sin comisiones.
           </p>
 
           {/*
-            ENGANCHE onboarding (feat/v2-onboarding): "Continuar con Google" crea
-            un usuario STAFF sin local y vuelve a /dashboard (sin membresías →
-            ahí debe arrancar el asistente de alta). Lo decide
-            resolveGoogleSignIn en src/domain/auth/google-signin.ts.
+            Onboarding: "Continuar con Google" crea un usuario STAFF sin local y
+            vuelve a /dashboard, que sin membresías redirige al asistente de alta
+            (/onboarding). Lo decide resolveGoogleSignIn en
+            src/domain/auth/google-signin.ts.
           */}
           <div className="mt-6">
             <GoogleSignInButton zone="staff" callbackUrl="/dashboard" label="Registrarme con Google" />
