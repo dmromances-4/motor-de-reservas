@@ -2,6 +2,22 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  // Dos layouts raíz ((app) y (site)/[lang]): 404 global para URLs sin ruta.
+  experimental: { globalNotFound: true },
+  // Web pública (landing + legales) en catalán por defecto sin prefijo:
+  // "/" y "/condicions" se sirven desde src/app/(site)/[lang] con lang=ca.
+  async redirects() {
+    return [
+      { source: "/ca", destination: "/", permanent: true },
+      { source: "/ca/:path*", destination: "/:path*", permanent: true },
+    ];
+  },
+  async rewrites() {
+    return [
+      { source: "/", destination: "/ca" },
+      { source: "/:page(avis-legal|condicions|encarregat-tractament|privacidad)", destination: "/ca/:page" },
+    ];
+  },
   async headers() {
     return [
       {

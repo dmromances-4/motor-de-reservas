@@ -35,7 +35,7 @@ type Props = {
 };
 
 export const metadata = {
-  title: "Explorar locales | Motor de Reservas",
+  title: "Explorar locales",
   description: "Descubre y reserva los mejores locales",
 };
 
