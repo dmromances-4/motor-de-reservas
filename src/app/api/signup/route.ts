@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
-import { signupSchema } from "@/lib/validations";
+import { restaurantSignupSchema } from "@/lib/validations";
+import { legalAcceptanceData } from "@/domain/auth/legal-acceptance";
 import { sendVerificationEmail } from "@/domain/auth/email-verification";
 import {
   buildVenueCreateInput,
@@ -10,10 +11,15 @@ import {
 
 export async function POST(request: NextRequest) {
   const body = await request.json().catch(() => null);
-  const parsed = signupSchema.safeParse(body);
+  const parsed = restaurantSignupSchema.safeParse(body);
   if (!parsed.success) {
+    const issue = parsed.error.issues[0];
     return NextResponse.json(
-      { error: parsed.error.issues[0]?.message ?? "Revisa los datos del formulario." },
+      {
+        error: issue?.message ?? "Revisa los datos del formulario.",
+        // La página de alta traduce el error según el campo.
+        field: typeof issue?.path[0] === "string" ? issue.path[0] : undefined,
+      },
       { status: 400 },
     );
   }
@@ -22,7 +28,10 @@ export async function POST(request: NextRequest) {
     where: { email: parsed.data.email },
   });
   if (existing) {
-    return NextResponse.json({ error: "Ese email ya tiene una cuenta. Inicia sesión o recupera tu contraseña." }, { status: 409 });
+    return NextResponse.json(
+      { error: "Ese email ya tiene una cuenta. Inicia sesión o recupera tu contraseña.", code: "EMAIL_TAKEN" },
+      { status: 409 },
+    );
   }
 
   const passwordHash = await bcrypt.hash(parsed.data.password, 10);
@@ -34,6 +43,7 @@ export async function POST(request: NextRequest) {
       name: parsed.data.name,
       passwordHash,
       accountType: "STAFF",
+      ...legalAcceptanceData(),
       memberships: {
         create: {
           role: "OWNER",

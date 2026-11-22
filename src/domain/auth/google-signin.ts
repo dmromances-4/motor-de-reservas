@@ -7,6 +7,7 @@ import {
 } from "@/domain/team/team-service";
 import type { OAuthIntent } from "./oauth-intent";
 import { findUserByEmail } from "./session-user";
+import { legalAcceptanceData } from "./legal-acceptance";
 import { normalizeEmail } from "./tokens";
 import type { GoogleSignInError } from "./google-signin-messages";
 
@@ -145,6 +146,8 @@ export async function resolveGoogleSignIn(
           emailVerified: new Date(),
           accountType,
           referralCode: accountType === "DINER" ? generateReferralCode(email) : null,
+          // Alta de restaurante desde /signup: casilla de condiciones marcada.
+          ...(accountType === "STAFF" && intent?.legalAccepted ? legalAcceptanceData() : {}),
           accounts: {
             create: {
               type: "oidc",

@@ -148,6 +148,10 @@ model User {
   image               String?
   /// Último cambio de contraseña: invalida las sesiones (JWT) emitidas antes.
   passwordChangedAt   DateTime?
+  /// Aceptación de las Condiciones del servicio y del contrato de encargo (alta de restaurante).
+  legalAcceptedAt     DateTime?
+  /// Versión aceptada (LEGAL_VERSION de src/content/legal/entity.ts).
+  legalVersion        String?
   accountType         AccountType          @default(STAFF)
   loyaltyPoints       Int                  @default(0)
   referralCode        String?              @unique

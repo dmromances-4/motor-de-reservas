@@ -43,6 +43,8 @@ export async function startGoogleSignIn(input: {
   zone: OAuthZone;
   callbackUrl?: string;
   inviteToken?: string;
+  /** Casilla de condiciones y contrato de encargo marcada en /signup. */
+  legalAccepted?: boolean;
 }) {
   const zone: OAuthZone = input.zone === "diner" ? "diner" : "staff";
   if (!isGoogleAuthEnabled()) {
@@ -56,7 +58,9 @@ export async function startGoogleSignIn(input: {
     typeof input.inviteToken === "string" && input.inviteToken.length <= 200
       ? input.inviteToken
       : undefined;
-  await setIntentCookie(createOAuthIntent({ zone, callbackUrl, inviteToken }));
+  await setIntentCookie(
+    createOAuthIntent({ zone, callbackUrl, inviteToken, legalAccepted: input.legalAccepted === true }),
+  );
   await signIn("google", { redirectTo: callbackUrl });
 }
 

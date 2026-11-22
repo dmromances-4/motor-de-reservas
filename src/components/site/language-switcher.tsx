@@ -9,6 +9,7 @@ export function LanguageSwitcher({
   label,
   query = "",
   className,
+  hrefFor,
 }: {
   lang: SiteLocale;
   path?: string;
@@ -16,6 +17,8 @@ export function LanguageSwitcher({
   /** Query string a conservar (p. ej. "?local=can-puig"). */
   query?: string;
   className?: string;
+  /** Construye el enlace de cada idioma (por defecto, ruta con prefijo). */
+  hrefFor?: (lang: SiteLocale) => string;
 }) {
   return (
     <nav aria-label={label} className={cn("flex items-center", className)}>
@@ -25,7 +28,7 @@ export function LanguageSwitcher({
           return (
             <li key={l}>
               <Link
-                href={`${localePath(l, path)}${query}`}
+                href={hrefFor ? hrefFor(l) : `${localePath(l, path)}${query}`}
                 hrefLang={SITE_LOCALE_LABELS[l].hreflang}
                 lang={SITE_LOCALE_LABELS[l].hreflang}
                 aria-current={active ? "page" : undefined}

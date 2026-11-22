@@ -21,6 +21,8 @@ export type OAuthIntent = {
   inviteToken?: string;
   /** Vinculación desde la cuenta: id del usuario con sesión abierta. */
   linkUserId?: string;
+  /** El usuario marcó en /signup la aceptación de condiciones y encargo. */
+  legalAccepted?: boolean;
   /** Caducidad (epoch ms). */
   exp: number;
 };
@@ -39,6 +41,7 @@ export function createOAuthIntent(
   };
   if (input.inviteToken) intent.inviteToken = input.inviteToken;
   if (input.linkUserId) intent.linkUserId = input.linkUserId;
+  if (input.legalAccepted === true) intent.legalAccepted = true;
   return signPayload(intent, PURPOSE);
 }
 

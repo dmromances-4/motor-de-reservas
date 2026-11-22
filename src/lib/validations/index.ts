@@ -48,6 +48,11 @@ export const signupSchema = z.object({
   venueName: z.string().trim().min(2, "Escribe el nombre de tu local (mínimo 2 caracteres).").max(80),
 });
 
+/** Alta de restaurante: además, aceptar condiciones y contrato de encargo. */
+export const restaurantSignupSchema = signupSchema.extend({
+  acceptLegal: z.literal(true, "Debes aceptar las condiciones del servicio y el contrato de encargo del tratamiento."),
+});
+
 /** Venue fields asked by /signup, reused by the dashboard "create venue" flow. */
 export const createVenueSchema = signupSchema.pick({ venueName: true });
 

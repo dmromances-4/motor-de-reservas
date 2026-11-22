@@ -19,16 +19,16 @@ export function GoogleLogo({ className }: { className?: string }) {
   );
 }
 
-function SubmitButton({ label }: { label: string }) {
+function SubmitButton({ label, pendingLabel, disabled }: { label: string; pendingLabel: string; disabled?: boolean }) {
   const { pending } = useFormStatus();
   return (
     <button
       type="submit"
-      disabled={pending}
+      disabled={pending || disabled}
       className="inline-flex h-11 w-full items-center justify-center gap-3 rounded-full border border-[var(--line-strong)] bg-white px-5 text-sm font-semibold text-[#1f1f1f] shadow-sm transition-colors hover:bg-[#f8f9fa] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--teal)] focus-visible:ring-offset-2 disabled:opacity-60"
     >
       {pending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <GoogleLogo />}
-      {pending ? "Conectando con Google…" : label}
+      {pending ? pendingLabel : label}
     </button>
   );
 }
@@ -62,7 +62,11 @@ export function GoogleSignInButton({
   inviteToken,
   enabled,
   label = "Continuar con Google",
+  pendingLabel = "Conectando con Google…",
+  separatorLabel = "o",
   divider = "after",
+  legalAccepted,
+  disabled,
 }: {
   zone: OAuthZone;
   callbackUrl?: string;
@@ -70,23 +74,28 @@ export function GoogleSignInButton({
   /** Lo decide el servidor (isGoogleAuthEnabled). Si se omite, se consulta. */
   enabled?: boolean;
   label?: string;
+  pendingLabel?: string;
+  separatorLabel?: string;
   /** Dónde pintar el separador "o". */
   divider?: "before" | "after" | "none";
+  /** Alta de restaurante: condiciones aceptadas (se guarda al crear la cuenta). */
+  legalAccepted?: boolean;
+  disabled?: boolean;
 }) {
   const available = useGoogleAvailable(enabled);
   if (!available) return null;
 
   const separator = (
     <div className="flex items-center gap-3 text-xs uppercase tracking-[0.16em] text-[var(--muted-2)]" aria-hidden>
-      <span className="h-px flex-1 bg-[var(--line)]" />o<span className="h-px flex-1 bg-[var(--line)]" />
+      <span className="h-px flex-1 bg-[var(--line)]" />{separatorLabel}<span className="h-px flex-1 bg-[var(--line)]" />
     </div>
   );
 
   return (
     <div className="space-y-4">
       {divider === "before" && separator}
-      <form action={startGoogleSignIn.bind(null, { zone, callbackUrl, inviteToken })}>
-        <SubmitButton label={label} />
+      <form action={startGoogleSignIn.bind(null, { zone, callbackUrl, inviteToken, legalAccepted })}>
+        <SubmitButton label={label} pendingLabel={pendingLabel} disabled={disabled} />
       </form>
       {divider === "after" && separator}
     </div>
