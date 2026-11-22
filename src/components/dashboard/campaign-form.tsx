@@ -123,7 +123,7 @@ export function CampaignForm({
         Enviar ahora
       </label>
       <p className="text-xs text-zinc-500">
-        Solo se envía a clientes que aceptaron comunicaciones por ese canal.
+        Solo se envía a clientes que aceptaron comunicaciones por ese canal. Cada mensaje lleva un enlace para darse de baja.
       </p>
       <Button type="submit" disabled={pending}>
         {pending ? "Guardando…" : "Crear campaña"}

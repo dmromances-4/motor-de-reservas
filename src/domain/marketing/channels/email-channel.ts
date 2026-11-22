@@ -9,13 +9,21 @@ export async function sendCampaignEmail(params: {
   to: string;
   subject: string;
   html: string;
+  text: string;
+  /** List-Unsubscribe y List-Unsubscribe-Post (baja en un clic, RFC 8058). */
+  headers: Record<string, string>;
 }): Promise<{ externalId?: string }> {
-  // Clientes de ejemplo (@demo.invalid) o ficticios: nunca se les envía nada.
+  // Segunda barrera: a clientes de ejemplo (@demo.invalid) o ficticios nunca
+  // se les envía nada (la campaña ya los descarta antes).
   if (isPlaceholderEmail(params.to)) {
-    return { externalId: `skipped-placeholder-${Date.now()}` };
+    throw new Error("PLACEHOLDER_EMAIL");
   }
   if (!resend || !process.env.EMAIL_FROM) {
-    console.log("[Campaign Email]", params.to, params.subject);
+    console.log(
+      `[Campaign Email] (sin RESEND_API_KEY, no se envía) To: ${params.to}\nSubject: ${params.subject}\n${Object.entries(params.headers)
+        .map(([k, v]) => `${k}: ${v}`)
+        .join("\n")}\n${params.text}`,
+    );
     return { externalId: `dev-${Date.now()}` };
   }
 
@@ -24,7 +32,10 @@ export async function sendCampaignEmail(params: {
     to: params.to,
     subject: params.subject,
     html: params.html,
+    text: params.text,
+    headers: params.headers,
   });
+  if (result.error) throw new Error(result.error.message);
 
   return { externalId: result.data?.id };
 }
