@@ -5,6 +5,7 @@ import { getWidgetConfig } from "@/domain/widget/service";
 import { buildEmbedSnippets } from "@/domain/widget/config";
 import { WidgetConfigurator } from "@/components/settings/widget-configurator";
 import { appBaseUrl } from "@/lib/google";
+import { HelpLink } from "@/components/dashboard/help-link";
 
 export default async function WidgetSettingsPage() {
   const ctx = await getSettingsContext();
@@ -23,15 +24,20 @@ export default async function WidgetSettingsPage() {
   ]);
 
   return (
-    <WidgetConfigurator
-      venueId={ctx.venue.id}
-      slug={ctx.venue.slug}
-      baseUrl={baseUrl}
-      config={config}
-      termsText={venue.termsText}
-      qrPng={qrPng}
-      qrSvg={qrSvg}
-      readOnly={!ctx.access.canEdit}
-    />
+    <div className="space-y-4">
+      <div className="flex justify-end">
+        <HelpLink guide="widget" />
+      </div>
+      <WidgetConfigurator
+        venueId={ctx.venue.id}
+        slug={ctx.venue.slug}
+        baseUrl={baseUrl}
+        config={config}
+        termsText={venue.termsText}
+        qrPng={qrPng}
+        qrSvg={qrSvg}
+        readOnly={!ctx.access.canEdit}
+      />
+    </div>
   );
 }

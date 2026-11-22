@@ -12,6 +12,7 @@ import { visibleNav } from "@/domain/dashboard/navigation";
 import { ROLE_LABELS, type VenueRole } from "@/domain/venue/permissions";
 import { getEmailVerificationState } from "@/domain/auth/email-verification";
 import { EmailVerificationBanner } from "@/components/auth/email-verification-banner";
+import { panelHelpHref } from "@/content/help";
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const session = await auth();
@@ -59,6 +60,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
             name={session.user.name ?? null}
             email={session.user.email ?? ""}
             widgetHref={activeSlug ? `/book/${activeSlug}` : null}
+            helpHref={panelHelpHref()}
             isSuperAdmin={isSuperAdmin}
             signOutAction={signOutAction}
           />

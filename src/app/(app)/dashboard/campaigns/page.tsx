@@ -6,6 +6,7 @@ import { requireDashboardSection } from "@/lib/dashboard-access";
 import { CampaignForm } from "@/components/dashboard/campaign-form";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { NoVenue } from "@/components/dashboard/no-venue";
+import { HelpLink } from "@/components/dashboard/help-link";
 import { isEmailVerified } from "@/domain/auth/email-verification";
 
 export default async function CampaignsPage() {
@@ -29,9 +30,12 @@ export default async function CampaignsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-2xl font-bold">Campañas</h2>
-        <p className="text-zinc-500">Email, SMS y WhatsApp a segmentos con consentimiento</p>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 className="text-2xl font-bold">Campañas</h2>
+          <p className="text-zinc-500">Email, SMS y WhatsApp a segmentos con consentimiento</p>
+        </div>
+        <HelpLink guide="communications" anchor="campanas" />
       </div>
 
       <CampaignForm venueId={venueId} segments={segments} promos={promos} emailVerified={emailVerified} />

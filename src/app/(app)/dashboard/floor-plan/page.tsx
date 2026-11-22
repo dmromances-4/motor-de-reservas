@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { getActiveVenueId } from "@/lib/venue-context";
 import { getSettingsAccess } from "@/lib/settings-access";
 import { NoVenue } from "@/components/dashboard/no-venue";
+import { HelpLink } from "@/components/dashboard/help-link";
 import { FloorPlanEditor } from "@/components/floor-plan/floor-plan-editor";
 import { LiveFloorMap } from "@/components/floor-plan/live-floor-map";
 import { getFloorLayout, getLiveFloor } from "@/domain/floor-plan/floor-plan-service";
@@ -51,24 +52,27 @@ export default async function FloorPlanPage({
               : "Estado de cada mesa en tiempo real: sienta walk-ins, asigna o cambia de mesa y libera."}
           </p>
         </div>
-        <nav aria-label="Modo del mapa" className="flex rounded-full border border-[var(--line)] bg-[var(--surface)] p-1 shadow-soft">
-          <ModeLink href="/dashboard/floor-plan" active={mode === "live"} icon={<Radio className="h-4 w-4" />}>
-            En vivo
-          </ModeLink>
-          {access.canEdit ? (
-            <ModeLink href="/dashboard/floor-plan?modo=editor" active={mode === "editor"} icon={<PencilRuler className="h-4 w-4" />}>
-              Editor
+        <div className="flex flex-wrap items-center gap-2">
+          <HelpLink guide="floor-plan" anchor={mode === "editor" ? "editor" : "en-vivo"} />
+          <nav aria-label="Modo del mapa" className="flex rounded-full border border-[var(--line)] bg-[var(--surface)] p-1 shadow-soft">
+            <ModeLink href="/dashboard/floor-plan" active={mode === "live"} icon={<Radio className="h-4 w-4" />}>
+              En vivo
             </ModeLink>
-          ) : (
-            <span
-              aria-disabled
-              title="Solo encargados y propietarios pueden editar el plano"
-              className="flex h-10 cursor-not-allowed items-center gap-2 rounded-full px-4 text-sm font-semibold text-[var(--muted-2)]"
-            >
-              <Lock className="h-4 w-4" /> Editor
-            </span>
-          )}
-        </nav>
+            {access.canEdit ? (
+              <ModeLink href="/dashboard/floor-plan?modo=editor" active={mode === "editor"} icon={<PencilRuler className="h-4 w-4" />}>
+                Editor
+              </ModeLink>
+            ) : (
+              <span
+                aria-disabled
+                title="Solo encargados y propietarios pueden editar el plano"
+                className="flex h-10 cursor-not-allowed items-center gap-2 rounded-full px-4 text-sm font-semibold text-[var(--muted-2)]"
+              >
+                <Lock className="h-4 w-4" /> Editor
+              </span>
+            )}
+          </nav>
+        </div>
       </div>
 
       {wantsEditor && !access.canEdit && (
