@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Wordmark } from "@/components/ui/wordmark";
 import { PUBLIC_CONTACT_EMAIL, type SiteDictionary } from "@/content/site";
+import { helpPath } from "@/content/help";
 import { localePath, type SiteLocale } from "@/lib/i18n/site";
 import { SECTION_IDS, sectionHref } from "./site-header";
 
@@ -38,6 +39,11 @@ export function SiteFooter({ lang, t, onLanding = false }: { lang: SiteLocale; t
             <li>
               <Link className={linkCls} href="/explore">
                 {t.footer.explore}
+              </Link>
+            </li>
+            <li>
+              <Link className={linkCls} href={helpPath(lang)}>
+                {t.footer.help}
               </Link>
             </li>
             <li>

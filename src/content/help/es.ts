@@ -13,6 +13,7 @@ export const es: HelpLanguagePack = {
     searchLabel: "Buscar en la ayuda",
     searchPlaceholder: "Ej.: festivo, QR, depósito, alergias…",
     searchEmpty: "No hemos encontrado ninguna guía. Prueba con otra palabra o escríbenos.",
+    searchClear: "Borrar la búsqueda",
     searchResults: (n) => (n === 1 ? "1 guía" : `${n} guías`),
     panelNote: "Los nombres de botones y pantallas aparecen en **negrita**, tal como los verás en el panel.",
     categories: [
@@ -34,7 +35,7 @@ export const es: HelpLanguagePack = {
     stillStuck: "¿Sigues con dudas?",
     stillStuckBody: "Escríbenos y te respondemos en menos de un día laborable.",
     contactCta: "Contacta con nosotros",
-    writeUs: "o escribe a",
+    writeUs: "O escribe a",
     backToHelp: "Volver a la ayuda",
     readTime: (min) => `${min} min de lectura`,
   },

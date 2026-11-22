@@ -26,11 +26,14 @@ export function SiteHeader({
   t,
   path = "/",
   query = "",
+  langHref,
 }: {
   lang: SiteLocale;
   t: SiteDictionary;
   path?: string;
   query?: string;
+  /** Enlace de cada idioma cuando la ruta cambia según el idioma (ayuda). */
+  langHref?: (lang: SiteLocale) => string;
 }) {
   const onLanding = path === "/";
   const links = [
@@ -70,7 +73,7 @@ export function SiteHeader({
           </ul>
         </nav>
         <div className="flex items-center gap-2">
-          <LanguageSwitcher lang={lang} path={path} query={query} label={t.nav.language} />
+          <LanguageSwitcher lang={lang} path={path} query={query} label={t.nav.language} hrefFor={langHref} />
           <Link
             href="/login"
             className="hidden rounded-full px-3 py-2 text-sm font-semibold text-[var(--ink)] hover:bg-[var(--bg-2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--teal)] sm:inline-flex"

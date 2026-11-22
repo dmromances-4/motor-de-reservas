@@ -16,6 +16,7 @@ export const en: HelpLanguagePack = {
     searchLabel: "Search the help centre",
     searchPlaceholder: "E.g. holiday, QR, deposit, allergies…",
     searchEmpty: "No guides found. Try another word or get in touch.",
+    searchClear: "Clear search",
     searchResults: (n) => (n === 1 ? "1 guide" : `${n} guides`),
     panelNote:
       "The dashboard is in Spanish for now: button and screen names are shown in **bold** exactly as they appear, often with a translation in brackets.",
@@ -38,7 +39,7 @@ export const en: HelpLanguagePack = {
     stillStuck: "Still stuck?",
     stillStuckBody: "Write to us and we'll reply within one working day.",
     contactCta: "Contact us",
-    writeUs: "or email",
+    writeUs: "Or email",
     backToHelp: "Back to help",
     readTime: (min) => `${min} min read`,
   },

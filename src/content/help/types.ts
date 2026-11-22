@@ -83,6 +83,7 @@ export type HelpChrome = {
   searchLabel: string;
   searchPlaceholder: string;
   searchEmpty: string;
+  searchClear: string;
   searchResults: (n: number) => string;
   panelNote: string;
   categories: HelpCategory[];

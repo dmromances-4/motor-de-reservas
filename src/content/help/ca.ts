@@ -16,6 +16,7 @@ export const ca: HelpLanguagePack = {
     searchLabel: "Cerca a l'ajuda",
     searchPlaceholder: "Ex.: festiu, QR, dipòsit, al·lèrgies…",
     searchEmpty: "No hem trobat cap guia. Prova amb una altra paraula o escriu-nos.",
+    searchClear: "Esborra la cerca",
     searchResults: (n) => (n === 1 ? "1 guia" : `${n} guies`),
     panelNote:
       "De moment el panell és en castellà: escrivim en **negreta** els noms dels botons i pantalles tal com hi surten.",
@@ -38,7 +39,7 @@ export const ca: HelpLanguagePack = {
     stillStuck: "Encara tens dubtes?",
     stillStuckBody: "Escriu-nos i et responem en menys d'un dia laborable.",
     contactCta: "Contacta amb nosaltres",
-    writeUs: "o escriu a",
+    writeUs: "O escriu a",
     backToHelp: "Tornar a l'ajuda",
     readTime: (min) => `${min} min de lectura`,
   },

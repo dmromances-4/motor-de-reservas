@@ -273,6 +273,7 @@ export const ca: SiteDictionary = {
     legal: "Legal",
     access: "Accedir",
     explore: "Explora restaurants",
+    help: "Ajuda",
     signup: "Crear compte",
     contact: "Contacte",
     legalNotice: "Avís legal",

@@ -113,6 +113,7 @@ export type SiteDictionary = {
     legal: string;
     access: string;
     explore: string;
+    help: string;
     signup: string;
     contact: string;
     legalNotice: string;
