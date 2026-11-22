@@ -89,7 +89,7 @@ export function GettingStartedPanel({ venueId, data }: { venueId: string; data: 
                 <span className="font-display block text-base font-semibold text-[var(--ink)]">Primeros pasos</span>
                 <span className="block text-sm text-[var(--muted)]">
                   {progress.done === 0
-                    ? "Seis tareas para sacar todo el partido al motor de reservas."
+                    ? "Seis tareas para sacar todo el partido a Taula Plena."
                     : `Llevas ${progress.done} de ${progress.total}. ¡Sigue así!`}
                 </span>
               </span>

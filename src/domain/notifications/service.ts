@@ -1,6 +1,7 @@
 import { Resend } from "resend";
 import { prisma } from "@/lib/prisma";
 import { appBaseUrl } from "@/lib/google";
+import { BRAND_NAME, emailFrom } from "@/lib/brand";
 import { formatDate, formatTime } from "@/lib/utils";
 import type { NotificationType } from "@/generated/prisma/client";
 import {
@@ -153,9 +154,10 @@ export async function sendReservationNotification(
   });
 
   try {
-    if (resend && process.env.EMAIL_FROM) {
+    const from = emailFrom(`${reservation.venue.name} · ${BRAND_NAME}`);
+    if (resend && from) {
       const result = await resend.emails.send({
-        from: process.env.EMAIL_FROM,
+        from,
         to: email,
         subject,
         html,
@@ -312,9 +314,10 @@ export async function sendAccountEmail(params: {
   /** Enlace de acción (se muestra en consola en desarrollo). */
   link: string;
 }): Promise<{ sent: boolean }> {
-  if (resend && process.env.EMAIL_FROM) {
+  const from = emailFrom();
+  if (resend && from) {
     const result = await resend.emails.send({
-      from: process.env.EMAIL_FROM,
+      from,
       to: params.to,
       subject: params.subject,
       html: params.html,

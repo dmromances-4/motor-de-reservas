@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Wordmark } from "@/components/ui/wordmark";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
@@ -23,8 +24,8 @@ export default async function AccountLayout({
     <div className="min-h-screen bg-zinc-50">
       <header className="border-b border-zinc-200 bg-white">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-4">
-          <Link href="/explore" className="font-semibold">
-            Motor de Reservas
+          <Link href="/explore" aria-label="Taula Plena · Explora restaurantes">
+            <Wordmark />
           </Link>
           <nav className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
             <Link href="/explore">Explorar</Link>

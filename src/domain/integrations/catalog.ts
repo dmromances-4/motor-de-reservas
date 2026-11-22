@@ -423,7 +423,7 @@ export const INTEGRATION_CATALOG: IntegrationDefinition[] = [
   // Marketplace
   {
     slug: "explore",
-    name: "Motor de Reservas",
+    name: "Taula Plena",
     category: "marketplace",
     description: "Marketplace propio en /explore.",
     color: "#B45309",
