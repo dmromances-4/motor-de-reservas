@@ -97,18 +97,21 @@ export function LiveFloorMap({
   initial,
   canEdit = false,
   showLegend = true,
+  startInWalkIn = false,
 }: {
   venueId: string;
   venueSlug: string;
   initial: LiveFloor;
   canEdit?: boolean;
   showLegend?: boolean;
+  /** Abre directamente el modo walk-in (acceso rápido desde el Resumen). */
+  startInWalkIn?: boolean;
 }) {
   const [data, setData] = useState<LiveFloor>(initial);
   const [serviceParam, setServiceParam] = useState<string>(initial.serviceId ?? "all");
   const [zoneId, setZoneId] = useState<string>(initial.zones[0]?.id ?? "");
   const [selection, setSelection] = useState<Selection>(null);
-  const [mode, setMode] = useState<Mode>(null);
+  const [mode, setMode] = useState<Mode>(startInWalkIn ? { kind: "walkin", picked: [] } : null);
   const [suggestions, setSuggestions] = useState<TableSuggestion[] | null>(null);
   const [suggesting, setSuggesting] = useState(false);
   const [busy, setBusy] = useState(false);

@@ -236,7 +236,7 @@ export function PushNotificationsButton({
           title={STATE_TEXT[state]}
         >
           <Icon className="h-4 w-4" aria-hidden />
-          <span className="hidden sm:inline">Notificaciones push</span>
+          <span className="hidden xl:inline">Notificaciones push</span>
           <span
             aria-hidden
             className="h-2 w-2 rounded-full"
@@ -255,7 +255,7 @@ export function PushNotificationsButton({
         <DropdownMenu.Content
           align="end"
           sideOffset={8}
-          className="z-50 w-80 rounded-xl border p-3 shadow-lg"
+          className="z-50 w-[min(20rem,calc(100vw-1.5rem))] rounded-xl border p-3 shadow-lg"
           style={{
             backgroundColor: "var(--surface, #fff)",
             borderColor: "var(--line)",

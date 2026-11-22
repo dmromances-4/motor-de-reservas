@@ -81,7 +81,7 @@ export default async function FloorPlanPage({
       {mode === "editor" && layout ? (
         <FloorPlanEditor venueId={venueId} initialLayout={layout} />
       ) : live ? (
-        <LiveFloorMap venueId={venueId} venueSlug={venue.slug} initial={live} canEdit={access.canEdit} />
+        <LiveFloorMap venueId={venueId} venueSlug={venue.slug} initial={live} canEdit={access.canEdit} startInWalkIn={params.walkin === "1"} />
       ) : (
         <NoVenue />
       )}
