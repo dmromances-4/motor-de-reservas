@@ -53,6 +53,15 @@ Hecho (2026-11-20): estados de sala + "Atendido por" + ocupación por turno, 9 c
   3. **Monitorización**: comprobación periódica desde una red española (p. ej. el propio homelab con `curl --resolve` a las IPs del dominio) que avise cuando empiece un bloqueo.
 - Diagnóstico rápido: `curl --resolve reservas.malesinfluencies.com:443:104.21.0.1 https://reservas.malesinfluencies.com/login` → si da 200 y por las IPs del DNS no conecta, es bloqueo del operador.
 
+### 7. Monetización: saldo, facturación y periodo de prueba (no necesario para el lanzamiento)
+- **Saldo prepago para campañas**: cada restaurante recarga saldo (monedero) con Stripe y las campañas de email/SMS/WhatsApp lo consumen por envío. Movimientos de saldo (recargas, consumos, ajustes, devoluciones) con historial visible, aviso de saldo bajo, recarga automática opcional y bloqueo del envío si no hay saldo suficiente (estimación del coste antes de lanzar la campaña). Enlaza con `src/domain/marketing/` y las campañas existentes.
+- **Facturación de la suscripción** con dos modalidades por restaurante:
+  - **Al contado**: cobro por adelantado con tarjeta o SEPA (Stripe Billing / suscripción) al empezar cada periodo.
+  - **A mes vencido**: se acumula el uso del mes (plan + comisiones de marketplace + extras) y se factura el día 1 del mes siguiente, con domiciliación SEPA o transferencia; recordatorios y suspensión controlada si hay impago.
+  - Facturas numeradas y legales (datos fiscales del restaurante, NIF, IVA), descargables en PDF desde el panel y enviadas por email; panel de super admin con estado de cobro de cada cliente.
+- **Periodo de prueba sin datos bancarios**: alta y uso completo durante X días sin pedir tarjeta; contador visible en el panel, avisos antes de que acabe y, al terminar, se pide el método de pago para seguir (las reservas ya hechas se respetan; el widget se pausa con un mensaje claro si no se activa). Encaja con el asistente de onboarding.
+- Dependencias: Stripe en modo real (cuenta a nombre del negocio), textos legales/condiciones del servicio, decisión de precios y planes.
+
 ## Pendiente técnico
 - Traducción al inglés (i18n) de toda la UI.
 - Pantalla de ajustes para `Venue.groupRequestMinPartySize` (hoy manda el umbral de Comunicaciones; la columna de Venue es solo respaldo) — o eliminar la columna.
