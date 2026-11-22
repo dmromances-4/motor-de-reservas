@@ -17,20 +17,58 @@ export async function resolveUniqueVenueSlug(venueName: string) {
   return taken ? `${base}-${Date.now().toString(36)}` : base;
 }
 
+export type VenueCreateOptions = {
+  /** Datos de partida (alta manual o importada de Google). */
+  basics?: {
+    address?: string | null;
+    city?: string | null;
+    postalCode?: string | null;
+    phone?: string | null;
+  };
+  /**
+   * Progreso del asistente de alta. Todo local nuevo nace con él (el panel lo
+   * usa para retomar el asistente y para el checklist "Primeros pasos").
+   */
+  onboarding?: {
+    createdById?: string | null;
+    pendingOwnerEmail?: string | null;
+    currentStep?: string;
+    completedSteps?: string[];
+    draft?: Prisma.InputJsonValue;
+  };
+};
+
 /**
  * Nested create payload for a new venue (own organization + default
- * "Comida"/"Cena" services). Shared by /api/signup and the dashboard
- * "create venue" flow so both produce identical venues.
+ * "Comida"/"Cena" services + onboarding progress). Shared by /api/signup, the
+ * onboarding wizard and the super admin "create venue for a client" flow so
+ * all produce identical venues.
  */
 export function buildVenueCreateInput(
   venueName: string,
   slug: string,
+  options: VenueCreateOptions = {},
 ): Prisma.VenueCreateWithoutMembershipsInput {
+  const basics = options.basics ?? {};
+  const onboarding = options.onboarding ?? {};
   return {
     name: venueName,
     slug,
+    address: basics.address || null,
+    city: basics.city || null,
+    postalCode: basics.postalCode || null,
+    phone: basics.phone || null,
     organization: {
       create: { name: venueName },
+    },
+    onboarding: {
+      create: {
+        currentStep: onboarding.currentStep ?? "google",
+        completedSteps: onboarding.completedSteps ?? [],
+        createdById: onboarding.createdById ?? null,
+        pendingOwnerEmail: onboarding.pendingOwnerEmail ?? null,
+        ...(onboarding.draft !== undefined ? { draft: onboarding.draft } : {}),
+      },
     },
     services: {
       create: [
@@ -73,6 +111,7 @@ export type CreateVenueForUserResult =
 export async function createVenueForUser(input: {
   userId: string;
   venueName: string;
+  options?: VenueCreateOptions;
 }): Promise<CreateVenueForUserResult> {
   const user = await prisma.user.findUnique({
     where: { id: input.userId },
@@ -96,7 +135,7 @@ export async function createVenueForUser(input: {
     data: {
       role: "OWNER",
       user: { connect: { id: user.id } },
-      venue: { create: buildVenueCreateInput(input.venueName, slug) },
+      venue: { create: buildVenueCreateInput(input.venueName, slug, input.options) },
     },
     select: { venue: { select: { id: true, name: true, slug: true } } },
   });

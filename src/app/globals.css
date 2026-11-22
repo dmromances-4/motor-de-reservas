@@ -34,6 +34,77 @@
   --radius: 0.9rem;
 }
 
+/* ------------------------------------------------------------
+   Gráficas del panel (paleta validada para daltonismo: los tres
+   primeros tonos categóricos pasan todas las parejas). El modo
+   oscuro tiene sus propios pasos, no una inversión automática.
+   ------------------------------------------------------------ */
+.viz {
+  --viz-surface: #ffffff;
+  --viz-text: #0b0b0b;
+  --viz-text-2: #52514e;
+  --viz-grid: #e8e8ee;
+  --viz-axis: #c9c9d2;
+  --viz-s1: #2a78d6; /* online / periodo actual */
+  --viz-s2: #eb6834; /* teléfono */
+  --viz-s3: #1baf7a; /* walk-in */
+  --viz-prev: #8a8a9b; /* periodo anterior */
+  --viz-seq-0: #f1f5fb;
+  --viz-seq-1: #cde2fb;
+  --viz-seq-2: #9ec5f4;
+  --viz-seq-3: #6da7ec;
+  --viz-seq-4: #3987e5;
+  --viz-seq-5: #256abf;
+  --viz-seq-6: #184f95;
+  --viz-seq-7: #0d366b;
+  --viz-good: #0f7a3d;
+  --viz-bad: #b42318;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) .viz.viz-auto-dark {
+    --viz-surface: #1a1a19;
+    --viz-text: #f0efec;
+    --viz-text-2: #c3c2b7;
+    --viz-grid: #2e2e2c;
+    --viz-axis: #4a4a47;
+    --viz-s1: #3987e5;
+    --viz-s2: #d95926;
+    --viz-s3: #199e70;
+    --viz-prev: #9a9a95;
+    --viz-seq-0: #22262d;
+    --viz-seq-1: #0d366b;
+    --viz-seq-2: #104281;
+    --viz-seq-3: #1c5cab;
+    --viz-seq-4: #2a78d6;
+    --viz-seq-5: #5598e7;
+    --viz-seq-6: #86b6ef;
+    --viz-seq-7: #cde2fb;
+    --viz-good: #4ade80;
+    --viz-bad: #f87171;
+  }
+}
+:root[data-theme="dark"] .viz {
+  --viz-surface: #1a1a19;
+  --viz-text: #f0efec;
+  --viz-text-2: #c3c2b7;
+  --viz-grid: #2e2e2c;
+  --viz-axis: #4a4a47;
+  --viz-s1: #3987e5;
+  --viz-s2: #d95926;
+  --viz-s3: #199e70;
+  --viz-prev: #9a9a95;
+  --viz-seq-0: #22262d;
+  --viz-seq-1: #0d366b;
+  --viz-seq-2: #104281;
+  --viz-seq-3: #1c5cab;
+  --viz-seq-4: #2a78d6;
+  --viz-seq-5: #5598e7;
+  --viz-seq-6: #86b6ef;
+  --viz-seq-7: #cde2fb;
+  --viz-good: #4ade80;
+  --viz-bad: #f87171;
+}
+
 @theme inline {
   --color-background: var(--bg);
   --color-foreground: var(--ink);

@@ -1,7 +1,12 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { AccountSecurity } from "@/components/auth/account-security";
 import { ROLE_LABELS, type VenueRole } from "@/domain/venue/permissions";
+import { getActiveVenueId } from "@/lib/venue-context";
+import { getSettingsAccess } from "@/lib/settings-access";
+import { isChecklistDismissed } from "@/domain/onboarding/onboarding-service";
+import { RestoreChecklistButton } from "@/components/onboarding/restore-checklist-button";
 
 export const metadata = { title: "Mi cuenta" };
 
@@ -12,6 +17,10 @@ export default async function StaffAccountPage({ searchParams }: { searchParams:
   const session = await auth();
   if (!session?.user) redirect("/login?callbackUrl=/dashboard/account");
   const google = (await searchParams).google;
+  // "Primeros pasos" oculto en el local activo: se puede volver a mostrar desde aquí.
+  const venueId = await getActiveVenueId();
+  const canRestoreChecklist =
+    venueId !== null && (await getSettingsAccess(venueId)).canEdit && (await isChecklistDismissed(venueId));
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
@@ -37,6 +46,13 @@ export default async function StaffAccountPage({ searchParams }: { searchParams:
             <dd className="truncate font-medium text-[var(--ink)]">{session.user.email}</dd>
           </div>
         </dl>
+        {session.user.isSuperAdmin && (
+          <p className="mt-5 text-sm">
+            <Link href="/dashboard/admin" className="font-semibold text-[var(--teal-deep)] underline-offset-4 hover:underline">
+              Super admin: crear y configurar locales para clientes
+            </Link>
+          </p>
+        )}
         <div className="mt-5">
           <p className="text-xs text-[var(--muted)]">Locales</p>
           {session.user.memberships.length === 0 ? (
@@ -56,6 +72,12 @@ export default async function StaffAccountPage({ searchParams }: { searchParams:
             </ul>
           )}
         </div>
+        {canRestoreChecklist && venueId && (
+          <div className="mt-5 flex flex-col gap-2 rounded-xl bg-[var(--bg-2)] px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-[var(--text)]">Ocultaste la guía «Primeros pasos» del panel.</p>
+            <RestoreChecklistButton venueId={venueId} />
+          </div>
+        )}
       </section>
 
       <AccountSecurity

@@ -42,10 +42,10 @@ export const updateReservationSchema = z.object({
 });
 
 export const signupSchema = z.object({
-  name: z.string().min(2),
-  email: z.string().email(),
-  password: z.string().min(8),
-  venueName: z.string().min(2),
+  name: z.string().trim().min(2, "Escribe tu nombre (mínimo 2 caracteres)."),
+  email: z.string().trim().toLowerCase().email("El email no es válido."),
+  password: z.string().min(8, "La contraseña debe tener al menos 8 caracteres."),
+  venueName: z.string().trim().min(2, "Escribe el nombre de tu local (mínimo 2 caracteres).").max(80),
 });
 
 /** Venue fields asked by /signup, reused by the dashboard "create venue" flow. */

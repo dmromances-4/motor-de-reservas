@@ -60,11 +60,11 @@ function RuleCard({ tag, canManage }: { tag: AutoTagView; canManage: boolean }) 
   return (
     <section
       aria-labelledby={`rule-${tag.rule}`}
-      className="flex flex-col rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5 shadow-soft"
+      className="flex min-w-0 flex-col rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4 shadow-soft sm:p-5"
     >
       <div className="flex items-start justify-between gap-3">
-        <div>
-          <h3 id={`rule-${tag.rule}`} className="flex items-center gap-2">
+        <div className="min-w-0">
+          <h3 id={`rule-${tag.rule}`} className="flex flex-wrap items-center gap-2">
             <TagChip tag={{ name: tag.name, color: tag.color }} />
             <span className="text-sm font-semibold tabular-nums text-[var(--ink)]">
               {tag.count} {tag.count === 1 ? "cliente" : "clientes"}

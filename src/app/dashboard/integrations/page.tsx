@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getActiveVenueId } from "@/lib/venue-context";
+import { requireDashboardSection } from "@/lib/dashboard-access";
 import { ChannelStatsPanel } from "@/components/dashboard/channel-stats-panel";
 import { IntegrationsCatalog } from "@/components/dashboard/integrations-catalog";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -17,6 +18,7 @@ export default async function IntegrationsPage() {
   if (!session?.user) redirect("/login");
 
   const venueId = await getActiveVenueId();
+  await requireDashboardSection("integrations", venueId);
   if (!venueId) return <NoVenue />;
 
   const now = new Date();

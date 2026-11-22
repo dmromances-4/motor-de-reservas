@@ -1,0 +1,16 @@
+{
+  "id": "ChIJCocteleriaNoche0004",
+  "displayName": { "text": "Bar Hechizo" },
+  "formattedAddress": "Calle del Pez, 12, 28004 Madrid, España",
+  "websiteUri": "javascript:alert(1)",
+  "primaryType": "cocktail_bar",
+  "types": ["cocktail_bar", "bar", "night_club", "establishment"],
+  "regularOpeningHours": {
+    "periods": [
+      { "open": { "day": 4, "hour": 18, "minute": 0 }, "close": { "day": 5, "hour": 2, "minute": 30 } },
+      { "open": { "day": 5, "hour": 18, "minute": 0 }, "close": { "day": 6, "hour": 3, "minute": 0 } },
+      { "open": { "day": 6, "hour": 18, "minute": 0 }, "close": { "day": 0, "hour": 3, "minute": 0 } }
+    ]
+  },
+  "businessStatus": "OPERATIONAL"
+}

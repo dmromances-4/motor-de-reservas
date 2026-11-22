@@ -1,0 +1,74 @@
+{
+  "id": "ChIJTabernaTapas00001",
+  "displayName": { "text": "Taberna El Rincón", "languageCode": "es" },
+  "formattedAddress": "Calle de la Cava Baja, 35, Centro, 28005 Madrid, España",
+  "addressComponents": [
+    { "longText": "35", "shortText": "35", "types": ["street_number"] },
+    { "longText": "Calle de la Cava Baja", "shortText": "C. de la Cava Baja", "types": ["route"] },
+    { "longText": "Centro", "shortText": "Centro", "types": ["sublocality_level_1", "sublocality", "political"] },
+    { "longText": "Madrid", "shortText": "Madrid", "types": ["locality", "political"] },
+    { "longText": "Comunidad de Madrid", "shortText": "MD", "types": ["administrative_area_level_1", "political"] },
+    { "longText": "España", "shortText": "ES", "types": ["country", "political"] },
+    { "longText": "28005", "shortText": "28005", "types": ["postal_code"] }
+  ],
+  "nationalPhoneNumber": "913 65 32 52",
+  "internationalPhoneNumber": "+34 913 65 32 52",
+  "websiteUri": "https://www.tabernaelrincon.es/",
+  "googleMapsUri": "https://maps.google.com/?cid=1234567890",
+  "location": { "latitude": 40.4119, "longitude": -3.7088 },
+  "rating": 4.5,
+  "userRatingCount": 2318,
+  "priceLevel": "PRICE_LEVEL_MODERATE",
+  "priceRange": {
+    "startPrice": { "currencyCode": "EUR", "units": "20" },
+    "endPrice": { "currencyCode": "EUR", "units": "30" }
+  },
+  "primaryType": "tapas_restaurant",
+  "types": ["tapas_restaurant", "spanish_restaurant", "bar", "restaurant", "food", "point_of_interest", "establishment"],
+  "regularOpeningHours": {
+    "openNow": false,
+    "periods": [
+      { "open": { "day": 0, "hour": 13, "minute": 0 }, "close": { "day": 0, "hour": 16, "minute": 30 } },
+      { "open": { "day": 2, "hour": 13, "minute": 0 }, "close": { "day": 2, "hour": 16, "minute": 30 } },
+      { "open": { "day": 2, "hour": 20, "minute": 0 }, "close": { "day": 2, "hour": 23, "minute": 30 } },
+      { "open": { "day": 3, "hour": 13, "minute": 0 }, "close": { "day": 3, "hour": 16, "minute": 30 } },
+      { "open": { "day": 3, "hour": 20, "minute": 0 }, "close": { "day": 3, "hour": 23, "minute": 30 } },
+      { "open": { "day": 4, "hour": 13, "minute": 0 }, "close": { "day": 4, "hour": 16, "minute": 30 } },
+      { "open": { "day": 4, "hour": 20, "minute": 0 }, "close": { "day": 4, "hour": 23, "minute": 30 } },
+      { "open": { "day": 5, "hour": 13, "minute": 0 }, "close": { "day": 5, "hour": 16, "minute": 30 } },
+      { "open": { "day": 5, "hour": 20, "minute": 0 }, "close": { "day": 6, "hour": 0, "minute": 0 } },
+      { "open": { "day": 6, "hour": 13, "minute": 0 }, "close": { "day": 6, "hour": 16, "minute": 30 } },
+      { "open": { "day": 6, "hour": 20, "minute": 0 }, "close": { "day": 0, "hour": 0, "minute": 0 } }
+    ],
+    "weekdayDescriptions": [
+      "lunes: Cerrado",
+      "martes: 13:00–16:30, 20:00–23:30",
+      "miércoles: 13:00–16:30, 20:00–23:30",
+      "jueves: 13:00–16:30, 20:00–23:30",
+      "viernes: 13:00–16:30, 20:00–0:00",
+      "sábado: 13:00–16:30, 20:00–0:00",
+      "domingo: 13:00–16:30"
+    ]
+  },
+  "photos": [
+    {
+      "name": "places/ChIJTabernaTapas00001/photos/AelY_CtPhotoOne001",
+      "widthPx": 4032,
+      "heightPx": 3024,
+      "authorAttributions": [{ "displayName": "Taberna El Rincón", "uri": "https://maps.google.com/maps/contrib/1" }]
+    },
+    {
+      "name": "places/ChIJTabernaTapas00001/photos/AelY_CtPhotoTwo002",
+      "widthPx": 1600,
+      "heightPx": 1200,
+      "authorAttributions": [{ "displayName": "Lucía G.", "uri": "https://maps.google.com/maps/contrib/2" }]
+    },
+    { "name": "invalid/photo/name", "widthPx": 10, "heightPx": 10 }
+  ],
+  "editorialSummary": { "text": "Taberna castiza con tapas clásicas y vermut de grifo.", "languageCode": "es" },
+  "outdoorSeating": true,
+  "servesVegetarianFood": true,
+  "goodForChildren": true,
+  "allowsDogs": false,
+  "businessStatus": "OPERATIONAL"
+}

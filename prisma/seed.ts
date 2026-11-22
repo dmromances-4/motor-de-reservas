@@ -10,6 +10,7 @@ import {
 import { coordsForCity } from "./data/city-coordinates";
 import { seedFloorPlan } from "./seed-floor-plan";
 import { seedCrm, syncCrm } from "./seed-crm";
+import { seedAnalytics } from "./seed-analytics";
 import type {
   AverageTicketRange,
   DressCode,
@@ -597,6 +598,14 @@ async function main() {
     ],
   });
 
+  // Histórico de 90 días para la analítica (antes de recalcular el CRM).
+  const analytics = await seedAnalytics(prisma, {
+    venueId: demoVenue.id,
+    comidaId: comida.id,
+    cenaId: cena.id,
+    timezone: demoVenue.timezone,
+  });
+
   const crmSync = await syncCrm(demoVenue.id);
 
   console.log("Seed completado:");
@@ -611,6 +620,7 @@ async function main() {
   console.log(`  Comida service: ${comida.id}`);
   console.log(`  Plano: ${floor.zones.map((z) => z.name).join(" + ")} (${floor.tables} mesas)`);
   console.log(`  Sala (rol HOST): host@demo.com / demo1234`);
+  console.log(`  Analítica: ${analytics.reservations} reservas de histórico (90 días + 14 próximos), ${analytics.newGuests} clientes @demo.invalid`);
   console.log(`  CRM: ${crm.guests} clientes con historial, ${crmSync.tagsAdded} etiquetas automáticas`);
 
   await prisma.reward.createMany({
