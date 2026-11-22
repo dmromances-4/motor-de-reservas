@@ -58,7 +58,7 @@ function initials(name: string) {
     .join("");
 }
 
-function InviteForm({ venueId }: { venueId: string }) {
+function InviteForm({ venueId, emailVerified }: { venueId: string; emailVerified: boolean }) {
   const [state, action, pending] = useActionState<TeamActionState, FormData>(inviteMemberAction, null);
   const [role, setRole] = useState<TeamRole>("HOST");
   const formRef = useRef<HTMLFormElement>(null);
@@ -70,6 +70,11 @@ function InviteForm({ venueId }: { venueId: string }) {
   return (
     <form ref={formRef} action={action} className="space-y-3">
       <input type="hidden" name="venueId" value={venueId} />
+      {!emailVerified && (
+        <FormAlert tone="error">
+          Confirma tu email para invitar al equipo. Usa «Reenviar email» en el aviso de arriba si no encuentras el enlace.
+        </FormAlert>
+      )}
       <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_200px_auto] sm:items-end">
         <div className="min-w-0 space-y-1.5">
           <Label htmlFor="invite-email">Email</Label>
@@ -91,7 +96,7 @@ function InviteForm({ venueId }: { venueId: string }) {
             ))}
           </select>
         </div>
-        <Button disabled={pending} className="h-11">
+        <Button disabled={pending || !emailVerified} className="h-11">
           {pending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <UserPlus className="h-4 w-4" aria-hidden />}
           Invitar
         </Button>
@@ -114,6 +119,7 @@ export function TeamPanel({
   currentUserId,
   members,
   invitations,
+  emailVerified = true,
 }: {
   venueId: string;
   venueName: string;
@@ -121,6 +127,8 @@ export function TeamPanel({
   currentUserId: string;
   members: TeamPanelMember[];
   invitations: TeamPanelInvitation[];
+  /** Email de quien mira confirmado: sin él no puede invitar ni reenviar invitaciones. */
+  emailVerified?: boolean;
 }) {
   const router = useRouter();
   const [feedback, setFeedback] = useState<TeamActionState>(null);
@@ -159,7 +167,7 @@ export function TeamPanel({
           <p className="mt-1 mb-4 text-sm text-[var(--muted)]">
             Enviaremos un enlace para que cree su acceso (con contraseña o Google) o vincule su cuenta actual a {venueName}.
           </p>
-          <InviteForm venueId={venueId} />
+          <InviteForm venueId={venueId} emailVerified={emailVerified} />
         </section>
       )}
 
@@ -303,7 +311,8 @@ export function TeamPanel({
                     <Button
                       size="sm"
                       variant="ghost"
-                      disabled={Boolean(busy)}
+                      disabled={Boolean(busy) || !emailVerified}
+                      title={emailVerified ? undefined : "Confirma tu email para reenviar invitaciones"}
                       onClick={() =>
                         run(`resend:${inv.id}`, async () => {
                           const fd = new FormData();

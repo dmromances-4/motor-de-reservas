@@ -14,6 +14,7 @@ import {
 import { safeCallbackPath } from "@/domain/auth/tokens";
 import { requestPasswordReset, resetPasswordWithToken } from "@/domain/auth/password-reset";
 import { changePassword, unlinkGoogle } from "@/domain/auth/account-service";
+import { resendVerificationEmail } from "@/domain/auth/email-verification";
 
 async function requestIp() {
   return clientIpFromHeaders(await headers());
@@ -158,7 +159,6 @@ export async function unlinkGoogleAction(
   _prev: FormState,
   _formData: FormData,
 ): Promise<FormState> {
-  void _formData;
   const session = await auth();
   if (!session?.user) return { ok: false, message: "Tu sesión ha caducado. Vuelve a entrar." };
   const result = await unlinkGoogle(session.user.id);
@@ -166,4 +166,30 @@ export async function unlinkGoogleAction(
   revalidatePath("/dashboard/account");
   revalidatePath("/account");
   return { ok: true, message: "Google desvinculado. Entra con tu email y contraseña." };
+}
+
+export type ResendVerificationState = { ok: boolean; message: string } | null;
+
+/** Botón «Reenviar email» del aviso de email sin verificar (panel y cuenta). */
+export async function resendVerificationEmailAction(
+  _prev: ResendVerificationState,
+  _formData: FormData,
+): Promise<ResendVerificationState> {
+  const session = await auth();
+  if (!session?.user) return { ok: false, message: "Tu sesión ha caducado. Vuelve a entrar." };
+  const result = await resendVerificationEmail({ userId: session.user.id, ip: await requestIp() });
+  if (!result.ok) {
+    if (result.error === "ALREADY_VERIFIED") {
+      revalidatePath("/", "layout");
+      return { ok: true, message: result.message };
+    }
+    return { ok: false, message: result.message };
+  }
+  return {
+    ok: true,
+    message:
+      result.status === "sent"
+        ? `Te hemos enviado un email nuevo a ${session.user.email}. Revisa también la carpeta de spam.`
+        : "Hemos generado un enlace nuevo, pero el email no se ha podido enviar (revisa la configuración de correo; en desarrollo el enlace aparece en el log del servidor).",
+  };
 }

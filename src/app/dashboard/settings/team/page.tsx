@@ -2,6 +2,7 @@ import { auth } from "@/lib/auth";
 import { getSettingsContext } from "@/lib/settings-context";
 import { canManageTeam, type VenueRole } from "@/domain/venue/permissions";
 import { listTeam } from "@/domain/team/team-service";
+import { isEmailVerified } from "@/domain/auth/email-verification";
 import { TeamPanel } from "@/components/settings/team-panel";
 
 /**
@@ -11,7 +12,10 @@ import { TeamPanel } from "@/components/settings/team-panel";
 export default async function TeamSettingsPage() {
   const [ctx, session] = await Promise.all([getSettingsContext(), auth()]);
   if (!ctx || !session?.user) return null;
-  const { members, invitations } = await listTeam(ctx.venue.id);
+  const [{ members, invitations }, emailVerified] = await Promise.all([
+    listTeam(ctx.venue.id),
+    isEmailVerified(session.user.id),
+  ]);
 
   return (
     <div className="space-y-6">
@@ -27,6 +31,7 @@ export default async function TeamSettingsPage() {
         venueName={ctx.venue.name}
         canManage={canManageTeam(ctx.access.role, session.user.isSuperAdmin)}
         currentUserId={session.user.id}
+        emailVerified={emailVerified}
         members={members.map((m) => ({
           ...m,
           role: m.role as VenueRole,

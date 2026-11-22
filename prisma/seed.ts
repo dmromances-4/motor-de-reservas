@@ -244,6 +244,7 @@ async function main() {
   const owner = await prisma.user.create({
     data: {
       email: "owner@demo.com",
+      emailVerified: new Date(),
       name: "Dueño Demo",
       passwordHash,
       accountType: "STAFF",
@@ -259,6 +260,7 @@ async function main() {
   await prisma.user.create({
     data: {
       email: "host@demo.com",
+      emailVerified: new Date(),
       name: "Sala Demo",
       passwordHash,
       accountType: "STAFF",
@@ -269,6 +271,7 @@ async function main() {
   const diner = await prisma.user.create({
     data: {
       email: "diner@demo.com",
+      emailVerified: new Date(),
       name: "Comensal Demo",
       passwordHash,
       accountType: "DINER",

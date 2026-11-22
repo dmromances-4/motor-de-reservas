@@ -101,3 +101,32 @@ export function renderInvitationEmail(params: {
   ].join("\n");
   return { subject, html, text };
 }
+
+export function renderEmailVerificationEmail(params: {
+  name: string;
+  url: string;
+  expiresInHours: number;
+}): AuthEmail {
+  const subject = "Confirma tu email";
+  const html = layout({
+    subject,
+    header: BRAND,
+    paragraphs: [
+      `Hola ${escapeHtml(params.name)},`,
+      `Gracias por crear tu cuenta en ${BRAND}. Pulsa el botón para confirmar que este email es tuyo.`,
+      `El enlace caduca en ${params.expiresInHours} horas y solo se puede usar una vez.`,
+    ],
+    button: { label: "Confirmar mi email", url: params.url },
+    footnote: "Si no has creado ninguna cuenta, ignora este email: nadie podrá usarla sin confirmarlo.",
+  });
+  const text = [
+    `Hola ${params.name},`,
+    "",
+    `Gracias por crear tu cuenta en ${BRAND}.`,
+    `Confirma tu email aquí (caduca en ${params.expiresInHours} horas y es de un solo uso):`,
+    params.url,
+    "",
+    "Si no has creado ninguna cuenta, ignora este email.",
+  ].join("\n");
+  return { subject, html, text };
+}

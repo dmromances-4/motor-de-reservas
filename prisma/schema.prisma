@@ -143,7 +143,7 @@ model User {
   name                String
   /// Null para cuentas creadas solo con Google (sin contraseña local).
   passwordHash        String?
-  /// Momento en que se verificó el email (p. ej. al entrar con Google o aceptar una invitación).
+  /// Momento en que se verificó el email (enlace de verificación, entrar con Google o aceptar una invitación).
   emailVerified       DateTime?
   image               String?
   /// Último cambio de contraseña: invalida las sesiones (JWT) emitidas antes.
@@ -168,6 +168,7 @@ model User {
   pushPreferences     PushPreference[]
   accounts            Account[]
   passwordResetTokens PasswordResetToken[]
+  emailVerificationTokens EmailVerificationToken[]
   invitationsSent     VenueInvitation[]    @relation("InvitationsSent")
 }
 
@@ -1161,6 +1162,20 @@ model PasswordResetToken {
   requestedIp String?
   createdAt   DateTime  @default(now())
   user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+/// Enlace de verificación de email del alta con contraseña (24 h, un solo uso).
+model EmailVerificationToken {
+  id        String    @id @default(cuid())
+  userId    String
+  /// SHA-256 del token del enlace; el token en claro solo viaja en el email.
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
 }

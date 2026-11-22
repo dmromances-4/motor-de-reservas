@@ -304,7 +304,7 @@ export async function processReconfirmationRequests(now: Date = new Date()) {
  * cuenta y no debería quedar en los logs.
  */
 export async function sendAccountEmail(params: {
-  kind: "PASSWORD_RESET" | "TEAM_INVITATION";
+  kind: "PASSWORD_RESET" | "TEAM_INVITATION" | "EMAIL_VERIFICATION";
   to: string;
   subject: string;
   html: string;

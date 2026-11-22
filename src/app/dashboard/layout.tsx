@@ -10,6 +10,8 @@ import { VenueSwitcher, type VenueOption } from "@/components/dashboard/shell/ve
 import { UserMenu } from "@/components/dashboard/shell/user-menu";
 import { visibleNav } from "@/domain/dashboard/navigation";
 import { ROLE_LABELS, type VenueRole } from "@/domain/venue/permissions";
+import { getEmailVerificationState } from "@/domain/auth/email-verification";
+import { EmailVerificationBanner } from "@/components/auth/email-verification-banner";
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const session = await auth();
@@ -38,6 +40,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
   }
 
   const hasVenue = Boolean(membership || isSuperAdmin);
+  const verification = await getEmailVerificationState(session.user.id);
 
   async function signOutAction() {
     "use server";
@@ -62,6 +65,12 @@ export default async function DashboardLayout({ children }: { children: React.Re
         </>
       }
     >
+      {verification && !verification.verified && (
+        <EmailVerificationBanner
+          email={verification.email}
+          blockedActions="Hasta entonces no podrás invitar a tu equipo ni lanzar campañas."
+        />
+      )}
       {children}
     </DashboardShell>
   );

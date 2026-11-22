@@ -2,6 +2,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
+import { getEmailVerificationState } from "@/domain/auth/email-verification";
+import { EmailVerificationBanner } from "@/components/auth/email-verification-banner";
 
 export default async function AccountLayout({
   children,
@@ -15,15 +17,16 @@ export default async function AccountLayout({
   ) {
     redirect("/dashboard");
   }
+  const verification = session?.user ? await getEmailVerificationState(session.user.id) : null;
 
   return (
     <div className="min-h-screen bg-zinc-50">
       <header className="border-b border-zinc-200 bg-white">
-        <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-4">
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-4">
           <Link href="/explore" className="font-semibold">
             Motor de Reservas
           </Link>
-          <nav className="flex items-center gap-4 text-sm">
+          <nav className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
             <Link href="/explore">Explorar</Link>
             {session?.user ? (
               <>
@@ -54,7 +57,10 @@ export default async function AccountLayout({
           </nav>
         </div>
       </header>
-      <main className="mx-auto max-w-5xl px-4 py-8">{children}</main>
+      <main className="mx-auto max-w-5xl px-4 py-8">
+        {verification && !verification.verified && <EmailVerificationBanner email={verification.email} />}
+        {children}
+      </main>
     </div>
   );
 }

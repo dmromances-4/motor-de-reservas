@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { requireVenueAccess } from "@/lib/auth";
 import { buildPromoBookUrl } from "@/lib/promo-qr";
 import { sendCampaign } from "@/domain/marketing/campaign-service";
+import { EMAIL_NOT_VERIFIED_MESSAGE, isEmailVerified } from "@/domain/auth/email-verification";
 import type { CampaignChannel, PromoType } from "@/generated/prisma/client";
 
 export async function createPromoCode(
@@ -75,8 +76,16 @@ export async function createCampaign(
     scheduledAt?: string;
     sendNow?: boolean;
   },
-) {
-  await requireVenueAccess(venueId);
+): Promise<{ ok: true; id: string } | { ok: false; message: string }> {
+  const { session } = await requireVenueAccess(venueId);
+  const launches = Boolean(data.sendNow || data.scheduledAt);
+  // Enviar o programar una campaña exige el email de la cuenta confirmado.
+  if (launches && !(await isEmailVerified(session.user.id))) {
+    return { ok: false, message: EMAIL_NOT_VERIFIED_MESSAGE };
+  }
+  if (!data.channels.length) {
+    return { ok: false, message: "Elige al menos un canal." };
+  }
   const campaign = await prisma.campaign.create({
     data: {
       venueId,
@@ -96,5 +105,5 @@ export async function createCampaign(
   }
 
   revalidatePath("/dashboard/campaigns");
-  return campaign.id;
+  return { ok: true, id: campaign.id };
 }

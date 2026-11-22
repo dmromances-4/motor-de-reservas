@@ -6,6 +6,7 @@ import { requireDashboardSection } from "@/lib/dashboard-access";
 import { CampaignForm } from "@/components/dashboard/campaign-form";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { NoVenue } from "@/components/dashboard/no-venue";
+import { isEmailVerified } from "@/domain/auth/email-verification";
 
 export default async function CampaignsPage() {
   const session = await auth();
@@ -15,7 +16,7 @@ export default async function CampaignsPage() {
   await requireDashboardSection("campaigns", venueId);
   if (!venueId) return <NoVenue />;
 
-  const [campaigns, segments, promos] = await Promise.all([
+  const [campaigns, segments, promos, emailVerified] = await Promise.all([
     prisma.campaign.findMany({
       where: { venueId },
       orderBy: { createdAt: "desc" },
@@ -23,6 +24,7 @@ export default async function CampaignsPage() {
     }),
     prisma.guestSegment.findMany({ where: { venueId } }),
     prisma.promoCode.findMany({ where: { venueId, isActive: true } }),
+    isEmailVerified(session.user.id),
   ]);
 
   return (
@@ -32,7 +34,7 @@ export default async function CampaignsPage() {
         <p className="text-zinc-500">Email, SMS y WhatsApp a segmentos con consentimiento</p>
       </div>
 
-      <CampaignForm venueId={venueId} segments={segments} promos={promos} />
+      <CampaignForm venueId={venueId} segments={segments} promos={promos} emailVerified={emailVerified} />
 
       <Card>
         <CardHeader>

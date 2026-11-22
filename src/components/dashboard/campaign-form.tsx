@@ -5,27 +5,35 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { createCampaign } from "@/app/actions/marketing";
+import { FormAlert } from "@/components/auth/form-alert";
 
 export function CampaignForm({
   venueId,
   segments,
   promos,
+  emailVerified = true,
 }: {
   venueId: string;
   segments: Array<{ id: string; name: string }>;
   promos: Array<{ id: string; code: string }>;
+  /** Sin email confirmado solo se pueden guardar borradores. */
+  emailVerified?: boolean;
 }) {
-  const [message, setMessage] = useState("");
+  const [feedback, setFeedback] = useState<{ ok: boolean; message: string } | null>(null);
+  const [pending, setPending] = useState(false);
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const form = new FormData(e.currentTarget);
+    const formEl = e.currentTarget;
+    const form = new FormData(formEl);
     const channels: Array<"EMAIL" | "SMS" | "WHATSAPP"> = [];
     if (form.get("ch_email") === "on") channels.push("EMAIL");
     if (form.get("ch_sms") === "on") channels.push("SMS");
     if (form.get("ch_wa") === "on") channels.push("WHATSAPP");
 
-    await createCampaign(venueId, {
+    setPending(true);
+    setFeedback(null);
+    const result = await createCampaign(venueId, {
       name: String(form.get("name")),
       channels,
       segmentId: String(form.get("segmentId") || "") || undefined,
@@ -35,13 +43,23 @@ export function CampaignForm({
       sendNow: form.get("sendNow") === "on",
       scheduledAt: String(form.get("scheduledAt") || "") || undefined,
     });
-    setMessage("Campaña creada");
-    e.currentTarget.reset();
+    setPending(false);
+    if (!result.ok) {
+      setFeedback({ ok: false, message: result.message });
+      return;
+    }
+    setFeedback({ ok: true, message: "Campaña creada" });
+    formEl.reset();
   }
 
   return (
     <form onSubmit={onSubmit} className="grid gap-4 rounded-xl border border-zinc-200 p-4">
-      {message && <p className="text-sm text-emerald-700">{message}</p>}
+      {feedback && <FormAlert tone={feedback.ok ? "success" : "error"}>{feedback.message}</FormAlert>}
+      {!emailVerified && (
+        <FormAlert tone="error">
+          Confirma tu email para enviar o programar campañas. Mientras tanto puedes guardarlas como borrador.
+        </FormAlert>
+      )}
       <div>
         <Label>Nombre</Label>
         <Input name="name" required placeholder="Promo verano" />
@@ -98,13 +116,18 @@ export function CampaignForm({
       </div>
       <div>
         <Label>Programar (opcional)</Label>
-        <Input name="scheduledAt" type="datetime-local" />
+        <Input name="scheduledAt" type="datetime-local" disabled={!emailVerified} />
       </div>
       <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" name="sendNow" />
+        <input type="checkbox" name="sendNow" disabled={!emailVerified} />
         Enviar ahora
       </label>
-      <Button type="submit">Crear campaña</Button>
+      <p className="text-xs text-zinc-500">
+        Solo se envía a clientes que aceptaron comunicaciones por ese canal.
+      </p>
+      <Button type="submit" disabled={pending}>
+        {pending ? "Guardando…" : "Crear campaña"}
+      </Button>
     </form>
   );
 }

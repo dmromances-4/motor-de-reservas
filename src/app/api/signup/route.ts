@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { signupSchema } from "@/lib/validations";
+import { sendVerificationEmail } from "@/domain/auth/email-verification";
 import {
   buildVenueCreateInput,
   resolveUniqueVenueSlug,
@@ -47,6 +48,9 @@ export async function POST(request: NextRequest) {
       memberships: { include: { venue: true } },
     },
   });
+
+  // Enlace de verificación (24 h). Si el envío falla, el aviso del panel permite reenviarlo.
+  await sendVerificationEmail(user.id);
 
   return NextResponse.json({
     user: { id: user.id, email: user.email },

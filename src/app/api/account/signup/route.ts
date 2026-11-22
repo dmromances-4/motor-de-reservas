@@ -7,6 +7,7 @@ import { clientIpFromHeaders } from "@/lib/security-log";
 import { passwordPolicyError } from "@/domain/auth/password-policy";
 import { findUserByEmail } from "@/domain/auth/session-user";
 import { normalizeEmail } from "@/domain/auth/tokens";
+import { sendVerificationEmail } from "@/domain/auth/email-verification";
 import {
   awardSignupBonus,
   processReferral,
@@ -57,6 +58,8 @@ export async function POST(request: NextRequest) {
   });
 
   await awardSignupBonus(user.id);
+  // Enlace de verificación (24 h). Si el envío falla, el aviso de la cuenta permite reenviarlo.
+  await sendVerificationEmail(user.id);
 
   const ref = parsed.data.referralCode ?? body.referralCode;
   if (typeof ref === "string" && ref.trim()) {
