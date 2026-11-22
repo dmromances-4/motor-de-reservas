@@ -38,7 +38,7 @@ export default async function SiteRootLayout({ children, params }: LayoutProps<"
   const { lang } = await params;
   if (!isSiteLocale(lang)) notFound();
   return (
-    <html lang={lang} className={`${inter.variable} ${dmSans.variable} h-full scroll-smooth antialiased`}>
+    <html lang={lang} data-scroll-behavior="smooth" className={`${inter.variable} ${dmSans.variable} h-full scroll-smooth antialiased`}>
       <body className="min-h-full">{children}</body>
     </html>
   );

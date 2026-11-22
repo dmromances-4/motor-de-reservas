@@ -9,7 +9,8 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       { source: "/ca", destination: "/", permanent: true },
-      { source: "/ca/:path*", destination: "/:path*", permanent: true },
+      // La imagen OG en catalán se sirve en /ca/opengraph-image-…: no redirigir.
+      { source: "/ca/:path((?!opengraph-image).+)", destination: "/:path", permanent: true },
     ];
   },
   async rewrites() {

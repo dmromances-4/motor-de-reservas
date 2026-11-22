@@ -142,18 +142,19 @@ export default async function LandingPage({ params }: PageProps<"/[lang]">) {
               {t.problems.items.map((item) => (
                 <li key={item.title} className="rounded-3xl border border-[var(--line)] bg-[var(--bg)] p-6 sm:p-7">
                   <h3 className="font-display text-lg font-semibold text-[var(--ink)]">{item.title}</h3>
-                  <p className="mt-4 flex gap-3 text-[var(--muted)]">
-                    <span className="mt-0.5 shrink-0 rounded-full bg-[var(--line)] px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-[var(--text)]">
+                  <div className="mt-4 space-y-1.5">
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--muted)]">
                       {t.problems.before}
-                    </span>
-                    <span className="line-through decoration-[var(--muted-2)]/50">{item.problem}</span>
-                  </p>
-                  <p className="mt-3 flex gap-3 text-[var(--text)]">
-                    <span className="mt-0.5 shrink-0 rounded-full bg-[var(--ink)] px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-white">
+                    </p>
+                    <p className="text-[var(--muted)]">{item.problem}</p>
+                  </div>
+                  <div className="mt-4 space-y-1.5 border-t border-[var(--line)] pt-4">
+                    <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--indigo)]">
+                      <Check aria-hidden className="h-3.5 w-3.5" />
                       {t.problems.after}
-                    </span>
-                    <span>{item.solution}</span>
-                  </p>
+                    </p>
+                    <p className="text-[var(--text)]">{item.solution}</p>
+                  </div>
                 </li>
               ))}
             </ul>
