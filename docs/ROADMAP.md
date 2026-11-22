@@ -2,6 +2,25 @@
 
 Hecho (2026-11-20): estados de sala + "Atendido por" + ocupación por turno, 9 correos editables + reconfirmación, CRM de clientes (etiquetas, consentimiento, CSV), push web para el equipo (PWA). Desplegado en https://reservas.malesinfluencies.com.
 
+## Antes de abrir a restaurantes reales (lista de lanzamiento, 2026-11-22)
+
+### Críticos
+1. **Copias de seguridad automáticas de la base de producción.** Hoy solo hay volcados manuales (`/srv/data/backups/manual/`). Falta el cron de backup diario con rotación y una **copia fuera de casa** (off-site, cifrada). Si se rompe el disco del homelab, se pierden las reservas de los restaurantes. Probar también la restauración.
+2. **Punto único de fallo en casa.** App, base y túnel de Cloudflare corren en el homelab y dependen de la luz y la fibra de casa (y el NAS es otro punto único de fallo del túnel). Un corte deja a los restaurantes sin reservas. Valorar un VPS para producción o, como mínimo, un plan de contingencia (réplica en caliente o página de reservas de emergencia). Encaja con el punto 6 (bloqueos de LaLiga).
+3. **Monitorización y alertas.** Comprobación de disponibilidad externa que avise (web, widget, `/api/availability`), registro de errores tipo Sentry, y alertas de los crons (recordatorios, reconfirmaciones, crm-sync) y del espacio en disco.
+4. **Contrato de encargado del tratamiento (RGPD) con cada restaurante.** La plataforma trata los datos de sus clientes por cuenta del restaurante: hace falta el contrato de encargado, aceptado en el alta junto a las **condiciones del servicio** y el aviso legal.
+
+### Importantes
+5. **Baja en los emails de campaña.** Todo envío comercial debe llevar un enlace de baja que funcione y que actualice el consentimiento del cliente (`Guest.marketing*`, evento en la timeline del CRM). Verificar que todas las campañas lo incluyen.
+6. **Verificar el email en el alta con contraseña.** Hoy no se verifica: el riesgo con Google ya está mitigado (8ba7699), pero entran cuentas con emails falsos o ajenos. Enviar enlace de verificación y limitar funciones hasta verificar.
+7. **Probar en producción un pago real de punta a punta** con la tarjeta de test de Stripe cuando esté desplegado el widget con depósitos (checkout → webhook → reserva con depósito pagado).
+8. **Dominio propio del producto.** Ahora vive en `malesinfluencies.com` (dominio personal). Cambiarlo más tarde obliga a rehacer el OAuth de Google, el dominio de Resend y los widgets ya incrustados en webs de restaurantes. Decidirlo antes de lanzar; encaja con la solución a LaLiga (punto 6).
+9. **Piloto con 1–2 restaurantes reales** antes de abrirlo, para detectar lo que la demo no enseña.
+
+### Menos urgente
+10. **Soporte y ayuda:** canal de contacto para restaurantes y una guía de uso mínima.
+11. **Precio y forma de cobro de los primeros restaurantes:** aunque la facturación automática quede para después (punto 7 de "Próximo"), hay que decidir cuánto y cómo pagan.
+
 ## Próximo
 
 ### 1. Login con Google
