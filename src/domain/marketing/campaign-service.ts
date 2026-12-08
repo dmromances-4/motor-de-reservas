@@ -1,6 +1,13 @@
 import { prisma } from "@/lib/prisma";
 import { resolveSegmentGuests } from "@/domain/crm/segment-service";
-import { canReceiveCampaign, consentWhere } from "@/domain/crm/consent";
+import { consentWhere } from "@/domain/crm/consent";
+import { appBaseUrl } from "@/lib/google";
+import { campaignSkipReason, renderCampaignEmail, withUnsubscribeLine } from "./campaign-message";
+import {
+  buildUnsubscribeUrl,
+  createUnsubscribeToken,
+  listUnsubscribeHeaders,
+} from "./unsubscribe";
 import { renderCampaignTemplate } from "./template";
 import { sendCampaignEmail } from "./channels/email-channel";
 import { sendCampaignSms } from "./channels/sms-channel";
@@ -28,6 +35,8 @@ export async function sendCampaign(campaignId: string) {
 
   let sent = 0;
   let failed = 0;
+  let skipped = 0;
+  const baseUrl = appBaseUrl();
 
   for (const guest of guests) {
     const vars = {
@@ -38,11 +47,22 @@ export async function sendCampaign(campaignId: string) {
     const body = renderCampaignTemplate(campaign.bodyTemplate, vars);
 
     for (const channel of campaign.channels) {
-      // Consentimiento por canal obligatorio (RGPD/LSSI).
-      if (!canReceiveCampaign(guest, channel)) continue;
+      // Consentimiento por canal obligatorio (RGPD/LSSI) y nunca a emails
+      // ficticios (@demo.invalid…), aunque el segmento los incluya.
+      if (campaignSkipReason(guest, channel)) {
+        skipped++;
+        continue;
+      }
 
       const recipient =
         channel === "EMAIL" ? guest.email! : guest.phone!;
+      // Enlace de baja firmado por cliente + local + canal (sin login).
+      const unsubscribeToken = createUnsubscribeToken({
+        guestId: guest.id,
+        venueId: campaign.venueId,
+        channel,
+      });
+      const unsubscribeUrl = buildUnsubscribeUrl(unsubscribeToken, baseUrl);
 
       const delivery = await prisma.campaignDelivery.create({
         data: {
@@ -57,19 +77,32 @@ export async function sendCampaign(campaignId: string) {
       try {
         let externalId: string | undefined;
         if (channel === "EMAIL") {
+          const email = renderCampaignEmail({
+            body,
+            venueName: campaign.venue.name,
+            unsubscribeUrl,
+          });
           const result = await sendCampaignEmail({
             to: recipient,
-            subject:
-              campaign.subject ??
-              `Mensaje de ${campaign.venue.name}`,
-            html: `<p>${body.replace(/\n/g, "<br/>")}</p>`,
+            subject: renderCampaignTemplate(
+              campaign.subject ?? `Mensaje de ${campaign.venue.name}`,
+              vars,
+            ),
+            ...email,
+            headers: listUnsubscribeHeaders(unsubscribeToken, baseUrl),
           });
           externalId = result.externalId;
         } else if (channel === "SMS") {
-          const result = await sendCampaignSms({ to: recipient, body });
+          const result = await sendCampaignSms({
+            to: recipient,
+            body: withUnsubscribeLine(body, unsubscribeUrl),
+          });
           externalId = result.externalId;
         } else if (channel === "WHATSAPP") {
-          const result = await sendCampaignWhatsapp({ to: recipient, body });
+          const result = await sendCampaignWhatsapp({
+            to: recipient,
+            body: withUnsubscribeLine(body, unsubscribeUrl),
+          });
           externalId = result.externalId;
         }
 
@@ -103,7 +136,7 @@ export async function sendCampaign(campaignId: string) {
     },
   });
 
-  return { sent, failed };
+  return { sent, failed, skipped };
 }
 
 export async function processScheduledCampaigns() {

@@ -3,8 +3,8 @@ import type { MetadataRoute } from "next";
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: "/dashboard",
-    name: "Motor de Reservas — Panel",
-    short_name: "Reservas",
+    name: "Taula Plena — Panel",
+    short_name: "Taula Plena",
     description: "Panel de reservas del restaurante con avisos al instante.",
     start_url: "/dashboard",
     scope: "/",

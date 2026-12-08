@@ -2,22 +2,25 @@
 
 import Link from "next/link";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { ExternalLink, LogOut, ShieldCheck, UserRound } from "lucide-react";
+import { CircleHelp, ExternalLink, LogOut, ShieldCheck, UserRound } from "lucide-react";
 
 const itemCls =
   "flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-[var(--ink)] outline-none data-[highlighted]:bg-[var(--bg-2)]";
 
-/** Menú de usuario: Mi cuenta, widget público, super admin y salir. */
+/** Menú de usuario: Mi cuenta, widget público, ayuda, super admin y salir. */
 export function UserMenu({
   name,
   email,
   widgetHref,
+  helpHref,
   isSuperAdmin,
   signOutAction,
 }: {
   name: string | null;
   email: string;
   widgetHref: string | null;
+  /** Centro de ayuda en el idioma del panel. */
+  helpHref: string;
   isSuperAdmin: boolean;
   signOutAction: () => Promise<void>;
 }) {
@@ -63,6 +66,11 @@ export function UserMenu({
               </Link>
             </DropdownMenu.Item>
           )}
+          <DropdownMenu.Item asChild className={itemCls}>
+            <Link href={helpHref} target="_blank" rel="noopener">
+              <CircleHelp className="h-4 w-4" aria-hidden /> Ayuda
+            </Link>
+          </DropdownMenu.Item>
           {isSuperAdmin && (
             <DropdownMenu.Item asChild className={itemCls}>
               <Link href="/dashboard/admin">

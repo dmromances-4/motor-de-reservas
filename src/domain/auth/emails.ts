@@ -1,3 +1,4 @@
+import { BRAND_NAME } from "@/lib/brand";
 import { escapeHtml } from "@/domain/communications/render";
 import { ROLE_LABELS, type TeamRole } from "@/domain/venue/permissions";
 
@@ -9,7 +10,7 @@ import { ROLE_LABELS, type TeamRole } from "@/domain/venue/permissions";
 
 export type AuthEmail = { subject: string; html: string; text: string };
 
-const BRAND = "Motor de Reservas";
+const BRAND = BRAND_NAME;
 const ACCENT = "#1a1a2e";
 
 function layout(params: {
@@ -98,6 +99,35 @@ export function renderInvitationEmail(params: {
     params.url,
     "",
     "Si no esperabas esta invitación, ignora este email.",
+  ].join("\n");
+  return { subject, html, text };
+}
+
+export function renderEmailVerificationEmail(params: {
+  name: string;
+  url: string;
+  expiresInHours: number;
+}): AuthEmail {
+  const subject = "Confirma tu email";
+  const html = layout({
+    subject,
+    header: BRAND,
+    paragraphs: [
+      `Hola ${escapeHtml(params.name)},`,
+      `Gracias por crear tu cuenta en ${BRAND}. Pulsa el botón para confirmar que este email es tuyo.`,
+      `El enlace caduca en ${params.expiresInHours} horas y solo se puede usar una vez.`,
+    ],
+    button: { label: "Confirmar mi email", url: params.url },
+    footnote: "Si no has creado ninguna cuenta, ignora este email: nadie podrá usarla sin confirmarlo.",
+  });
+  const text = [
+    `Hola ${params.name},`,
+    "",
+    `Gracias por crear tu cuenta en ${BRAND}.`,
+    `Confirma tu email aquí (caduca en ${params.expiresInHours} horas y es de un solo uso):`,
+    params.url,
+    "",
+    "Si no has creado ninguna cuenta, ignora este email.",
   ].join("\n");
   return { subject, html, text };
 }

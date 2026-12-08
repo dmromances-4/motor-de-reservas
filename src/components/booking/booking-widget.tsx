@@ -720,7 +720,7 @@ export function BookingWidget({
                   <span>
                     {t.acceptPrivacy}{" "}
                     <a
-                      href={`/privacidad?local=${encodeURIComponent(slug)}`}
+                      href={`${language === "ca" ? "" : `/${language}`}/privacidad?local=${encodeURIComponent(slug)}`}
                       target="_blank"
                       rel="noopener"
                       className="font-medium underline underline-offset-2"

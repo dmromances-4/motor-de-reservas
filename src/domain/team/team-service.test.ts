@@ -74,7 +74,7 @@ const futureInvite = (over: Record<string, unknown> = {}) => ({
 beforeEach(() => {
   vi.clearAllMocks();
   m.venueFindUnique.mockResolvedValue({ id: "v1", name: "Trattoria" });
-  m.userFindUnique.mockResolvedValue({ name: "Dueña" });
+  m.userFindUnique.mockResolvedValue({ name: "Dueña", emailVerified: new Date() });
   m.findUserByEmail.mockResolvedValue(null);
   m.invitationUpdateMany.mockResolvedValue({ count: 1 });
   m.invitationCreate.mockImplementation(async ({ data }) => ({ id: "inv1", ...data }));
@@ -93,6 +93,16 @@ describe("permisos", () => {
 });
 
 describe("inviteMember", () => {
+  it("bloquea invitar si quien invita no ha confirmado su email", async () => {
+    m.userFindUnique.mockResolvedValueOnce({ emailVerified: null });
+    expect(await inviteMember({ venueId: "v1", email: "a@b.com", role: "HOST", invitedById: "o" })).toMatchObject({
+      ok: false,
+      error: "EMAIL_NOT_VERIFIED",
+    });
+    expect(m.invitationCreate).not.toHaveBeenCalled();
+    expect(m.sendAccountEmail).not.toHaveBeenCalled();
+  });
+
   it("rechaza roles no asignables", async () => {
     expect(await inviteMember({ venueId: "v1", email: "a@b.com", role: "SUPER_ADMIN", invitedById: "o" })).toMatchObject({
       ok: false,

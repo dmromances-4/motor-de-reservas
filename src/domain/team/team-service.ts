@@ -7,6 +7,7 @@ import { renderInvitationEmail } from "@/domain/auth/emails";
 import { passwordPolicyError } from "@/domain/auth/password-policy";
 import { BCRYPT_COST } from "@/domain/auth/password-reset";
 import { findUserByEmail } from "@/domain/auth/session-user";
+import { EMAIL_NOT_VERIFIED_MESSAGE, isEmailVerified } from "@/domain/auth/email-verification";
 import { generateToken, hashToken, normalizeEmail } from "@/domain/auth/tokens";
 import { isTeamRole } from "@/domain/venue/permissions";
 import type { UserRole } from "@/generated/prisma/client";
@@ -90,7 +91,7 @@ type Fail<E extends string> = { ok: false; error: E; message: string };
 
 export type InviteResult =
   | { ok: true; invitationId: string; emailSent: boolean }
-  | Fail<"INVALID_ROLE" | "ALREADY_MEMBER" | "DINER_ACCOUNT" | "VENUE_NOT_FOUND">;
+  | Fail<"INVALID_ROLE" | "ALREADY_MEMBER" | "DINER_ACCOUNT" | "VENUE_NOT_FOUND" | "EMAIL_NOT_VERIFIED">;
 
 export async function inviteMember(input: {
   venueId: string;
@@ -100,6 +101,10 @@ export async function inviteMember(input: {
 }): Promise<InviteResult> {
   if (!isTeamRole(input.role)) {
     return { ok: false, error: "INVALID_ROLE", message: "Rol no válido." };
+  }
+  // Invitar da acceso al panel: solo cuentas con el email confirmado.
+  if (!(await isEmailVerified(input.invitedById))) {
+    return { ok: false, error: "EMAIL_NOT_VERIFIED", message: EMAIL_NOT_VERIFIED_MESSAGE };
   }
   const email = normalizeEmail(input.email);
   const venue = await prisma.venue.findUnique({

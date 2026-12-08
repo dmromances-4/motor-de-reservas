@@ -119,6 +119,23 @@ describe("resolveGoogleSignIn", () => {
     expect(m.awardSignupBonus).not.toHaveBeenCalled();
   });
 
+  it("alta de restaurante con la casilla de condiciones marcada → guarda la aceptación", async () => {
+    await resolveGoogleSignIn(profile(), intent({ zone: "staff", legalAccepted: true }));
+    const data = m.userCreate.mock.calls[0][0].data;
+    expect(data.legalAcceptedAt).toBeInstanceOf(Date);
+    expect(data.legalVersion).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+
+  it("sin la casilla (Google desde /login) no se registra aceptación", async () => {
+    await resolveGoogleSignIn(profile(), intent({ zone: "staff" }));
+    expect(m.userCreate.mock.calls[0][0].data.legalAcceptedAt).toBeUndefined();
+  });
+
+  it("un comensal nunca guarda aceptación de condiciones de restaurante", async () => {
+    await resolveGoogleSignIn(profile(), intent({ zone: "diner", legalAccepted: true }));
+    expect(m.userCreate.mock.calls[0][0].data.legalAcceptedAt).toBeUndefined();
+  });
+
   it("sin cookie de intención se trata como zona staff", async () => {
     await resolveGoogleSignIn(profile(), null);
     expect(m.userCreate.mock.calls[0][0].data.accountType).toBe("STAFF");
