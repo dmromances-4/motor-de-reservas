@@ -8,6 +8,20 @@ const nextConfig: NextConfig = {
   // "/" y "/condicions" se sirven desde src/app/(site)/[lang] con lang=ca.
   async redirects() {
     return [
+      // Dominio canónico: taulaplena.com. www y el dominio antiguo redirigen,
+      // salvo los webhooks (Stripe no sigue redirecciones en un POST).
+      {
+        source: "/:path((?!api/webhooks/).*)",
+        has: [{ type: "host", value: "www.taulaplena.com" }],
+        destination: "https://taulaplena.com/:path",
+        permanent: true,
+      },
+      {
+        source: "/:path((?!api/webhooks/).*)",
+        has: [{ type: "host", value: "reservas.malesinfluencies.com" }],
+        destination: "https://taulaplena.com/:path",
+        permanent: true,
+      },
       { source: "/ca", destination: "/", permanent: true },
       // La imagen OG en catalán se sirve en /ca/opengraph-image-…: no redirigir.
       { source: "/ca/:path((?!opengraph-image).+)", destination: "/:path", permanent: true },
